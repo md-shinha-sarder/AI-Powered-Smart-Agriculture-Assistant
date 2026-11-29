@@ -474,26 +474,20 @@ The project runs for 14 weeks.
 
 ## Current Web Application
 
-The current implementation is a farmer-focused assistant for crop questions, irrigation planning, soil health and possible crop issue identification. It sends crop, growth-stage, location and optional photo context to Google Gemini through the project server and can reply in English or Bangla.
+The current implementation is a farmer-focused assistant for crop questions, irrigation planning, soil health and possible crop issue identification. It uses a local rule-based advice flow and can reply in English or Bangla. No external API or API key is required.
 
 ### Requirements and setup
 
 - Node.js 20.19+ or 22.12+
-- A Google Gemini API key from [Google AI Studio](https://aistudio.google.com/app/apikey)
 
 ```bash
 npm install
-cp .env.example .env
 ```
 
-Set `GEMINI_API_KEY` in `.env`. The optional settings are `GEMINI_MODEL=gemini-2.5-flash` and `PORT=3001`. Keep provider keys on the server and do not commit `.env`.
+Start the frontend with `npm run dev`. For production, run `npm run build` followed by `npm start`.
 
-Start the frontend and API server together with `npm run dev`. For production, run `npm run build` followed by `npm start`; the server serves the built app and listens on port 3001 by default.
+### Checks
 
-### API and checks
-
-- `GET /api/health` reports whether the Gemini key is configured.
-- `POST /api/advice` accepts `question`, `crop`, `stage`, `region`, `language` and an optional base64 image with its MIME type.
 - `npm run lint` runs the project linter.
 
-The API validates request size and image types and applies a response timeout. Advice is educational, not a confirmed diagnosis; consult local agricultural experts for high-risk decisions and follow product labels.
+Advice is educational, not a confirmed diagnosis; consult local agricultural experts for high-risk decisions and follow product labels.
