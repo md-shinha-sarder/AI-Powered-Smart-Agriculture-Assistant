@@ -1,4 +1,4 @@
--- Fieldwise — create or update an email/password administrator
+-- Smart Agri Assistant — create or update an email/password administrator
 -- Run this AFTER supabase/schema.sql, in: Supabase Dashboard → SQL Editor → New query → Run.
 --
 -- 1. Replace the email and password below.
@@ -11,7 +11,7 @@
 
 do $$
 declare
-  admin_email text := 'admin@fieldwise.app';
+  admin_email text := 'admin@smartagri.app';
   admin_password text := 'CHANGE_ME_TO_A_STRONG_PASSWORD';
   admin_id uuid;
 begin

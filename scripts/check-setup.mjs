@@ -6,7 +6,7 @@ const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 const geminiKey = process.env.GEMINI_API_KEY
 const openRouterKey = process.env.OPENROUTER_API_KEY
 
-const TABLES = ['profiles', 'conversations', 'messages', 'knowledge_base']
+const TABLES = ['profiles', 'conversations', 'messages', 'knowledge_base', 'diagnoses', 'ai_errors']
 const results = []
 
 function record(name, ok, detail, fix) {
@@ -76,7 +76,7 @@ async function main() {
   record(
     'AI key',
     Boolean(geminiKey || openRouterKey),
-    geminiKey ? 'Gemini' : openRouterKey ? 'OpenRouter' : 'none (local guidance mode)',
+    geminiKey ? 'Gemini' : openRouterKey ? 'OpenRouter' : 'none (diagnose disabled, chat uses local guidance)',
     'Add GEMINI_API_KEY or OPENROUTER_API_KEY to .env, then run npm run server',
   )
 }

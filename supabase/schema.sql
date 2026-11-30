@@ -1,4 +1,4 @@
--- Fieldwise / Smart Agriculture Assistant — Supabase schema
+-- Smart Agri Assistant — Supabase schema
 -- Run this once in: Supabase Dashboard -> SQL Editor -> New query -> Run.
 -- It is safe to run more than once (idempotent).
 
@@ -26,9 +26,13 @@ create table if not exists public.profiles (
   role text not null default 'user' check (role in ('user', 'admin')),
   district text,
   language text not null default 'English',
+  active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Add the account status column to older projects that already ran this file.
+alter table public.profiles add column if not exists active boolean not null default true;
 
 alter table public.profiles enable row level security;
 
@@ -249,11 +253,16 @@ create table if not exists public.knowledge_base (
   title text not null,
   description text,
   content text,
+  crop text,
+  name_bn text,
   published boolean not null default true,
   created_by uuid references auth.users(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.knowledge_base add column if not exists crop text;
+alter table public.knowledge_base add column if not exists name_bn text;
 
 alter table public.knowledge_base enable row level security;
 
@@ -297,9 +306,16 @@ create table if not exists public.diagnoses (
   result text not null,
   confidence integer not null default 0 check (confidence between 0 and 100),
   summary text,
+  see jsonb not null default '[]'::jsonb,
+  actions jsonb not null default '[]'::jsonb,
   photo_name text,
+  photo_thumb text,
   created_at timestamptz not null default now()
 );
+
+alter table public.diagnoses add column if not exists see jsonb not null default '[]'::jsonb;
+alter table public.diagnoses add column if not exists actions jsonb not null default '[]'::jsonb;
+alter table public.diagnoses add column if not exists photo_thumb text;
 
 alter table public.diagnoses enable row level security;
 
@@ -325,6 +341,33 @@ create index if not exists diagnoses_user_created_idx
   on public.diagnoses (user_id, created_at desc);
 
 -- ---------------------------------------------------------------------------
+-- AI error log (counts shown on the admin dashboard; no photos are stored)
+-- ---------------------------------------------------------------------------
+create table if not exists public.ai_errors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
+  crop text,
+  message text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists ai_errors_created_idx on public.ai_errors (created_at desc);
+
+alter table public.ai_errors enable row level security;
+
+drop policy if exists "ai errors insert own" on public.ai_errors;
+create policy "ai errors insert own"
+  on public.ai_errors for insert
+  to authenticated
+  with check (user_id = auth.uid());
+
+drop policy if exists "ai errors read own or admin" on public.ai_errors;
+create policy "ai errors read own or admin"
+  on public.ai_errors for select
+  to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+-- ---------------------------------------------------------------------------
 -- Grants (RLS still applies to every row)
 -- ---------------------------------------------------------------------------
 grant usage on schema public to anon, authenticated;
@@ -333,6 +376,7 @@ grant select, insert, update, delete on public.conversations to authenticated;
 grant select, insert, update, delete on public.messages to authenticated;
 grant select, insert, update, delete on public.knowledge_base to authenticated;
 grant select, insert, update, delete on public.diagnoses to authenticated;
+grant select, insert, update, delete on public.ai_errors to authenticated;
 grant execute on function public.is_admin() to authenticated;
 
 -- ---------------------------------------------------------------------------

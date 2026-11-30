@@ -1,4 +1,4 @@
-# Supabase + AI setup (Fieldwise)
+# Supabase + AI setup (Smart Agri Assistant)
 
 The frontend is already wired to this project:
 
@@ -30,13 +30,19 @@ This creates and protects:
 
 | Table | Purpose |
 | --- | --- |
-| `profiles` | One row per account, with `role` = `user` or `admin` |
+| `profiles` | One row per account, with `role` = `user` or `admin` and `active` status |
 | `conversations` | A farmer's saved questions |
 | `messages` | User and advisor messages inside a conversation |
-| `knowledge_base` | Admin-managed reference content |
+| `diagnoses` | Saved leaf results, confidence, symptoms and a small thumbnail |
+| `knowledge_base` | Admin-managed crops, diseases and care tips |
+| `ai_errors` | Counts shown on the admin dashboard (no photos stored) |
 
 It also adds a trigger that creates a profile automatically for every new
 Google/email sign-up, and row-level security so farmers only see their own data.
+
+> If you already ran an older schema, run the whole file again. It is idempotent
+> and adds the newer `diagnoses`, `ai_errors`, `active`, `crop` and `name_bn`
+> columns without deleting your data.
 
 > The app shows an amber "tables are not created yet" banner until this is done.
 > The old demo accounts can be removed with
@@ -53,7 +59,9 @@ Google/email sign-up, and row-level security so farmers only see their own data.
    Google **Client ID** and **Client Secret**.
 4. In Supabase: **Authentication → URL Configuration**:
    - **Site URL**: `http://localhost:5173`
-   - **Redirect URLs**: add `http://localhost:5173` (and your production URL).
+   - **Redirect URLs**: add `http://localhost:5173/dashboard`, plus
+     `https://your-project.vercel.app/dashboard` after you deploy.
+   - The app sends users back to `/dashboard` after Google sign-in.
 5. Restart the Vite dev server (`npm run dev`).
 
 The login screen detects this automatically. Until Google is enabled it shows a
@@ -70,7 +78,7 @@ Get the **secret** key from **Project Settings → API keys → secret key**, th
 
 ```bash
 SUPABASE_SERVICE_ROLE_KEY='sb_secret_...' \
-ADMIN_EMAIL='admin@fieldwise.app' \
+ADMIN_EMAIL='admin@smartagri.app' \
 ADMIN_PASSWORD='choose-a-strong-password' \
 npm run create-admin
 ```
@@ -95,11 +103,19 @@ for an existing user, and promotes the matching `profiles` row.
 The admin then signs in through **Admin login** (email + password). The app checks
 `profiles.role` before opening the admin panel.
 
-## 4. Enable the AI agent (optional)
+> The script marks the admin email as confirmed, so admin login works without
+> opening an email. If you also want new **farmer** email/password sign-ups to log
+> in immediately during a demo, turn off **Authentication → Sign In / Up →
+> Confirm email**. Google sign-in is not affected.
 
-The floating **AI agent** (bottom-right button) and the advisor use the small Node
-server in `server/index.js`. Without a key they fall back to safe local guidance.
-To connect a real model, add **one** of these to `.env`:
+## 4. Enable the AI service
+
+Leaf diagnosis needs a real model key. Without one, the Diagnose page honestly
+shows **"We could not reach the AI service."** and never invents a result. The
+Chat page keeps working with safe local guidance.
+
+The local server and the Vercel functions in `api/` share `server/ai.js`. Add
+**one** of these to `.env`:
 
 ```env
 # Option 1 — Google Gemini
@@ -121,12 +137,44 @@ The dev server proxies `/api` to `http://127.0.0.1:3001` (see `vite.config.js`).
 `GET /api/health` reports `configured: true` and the active `provider` when a key
 is loaded.
 
+## 5. Deploy to Vercel
+
+`vercel.json` is already set up: Vite build, `dist` output, a rewrite to
+`/index.html` for client-side routes, and 60-second Node functions under `api/`.
+
+1. Push the repository to GitHub and import it in Vercel.
+2. Keep the detected **Vite** preset (`npm run build`, output `dist`).
+3. Add environment variables for Production, Preview and Development:
+
+   ```env
+   VITE_SUPABASE_URL=https://iecfounkmbpujzhdyznn.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+   GEMINI_API_KEY=...            # or OPENROUTER_API_KEY
+   PUBLIC_APP_URL=https://your-project.vercel.app
+   ```
+
+4. Deploy and copy the production URL.
+5. In Supabase → Authentication → URL Configuration:
+   - **Site URL**: `https://your-project.vercel.app`
+   - **Redirect URLs**: add `https://your-project.vercel.app/dashboard`
+6. Redeploy after changing any Vercel environment variable.
+
+Do **not** add `SUPABASE_SERVICE_ROLE_KEY` as a `VITE_*` variable. It is only for
+the local `npm run create-admin` script.
+
 ## Run the app
 
 ```bash
 npm install
 npm run dev      # frontend: http://localhost:5173
-npm run server   # optional AI API: http://localhost:3001
+npm run server   # AI API: http://localhost:3001
+```
+
+Production build locally:
+
+```bash
+npm run build
+npm start        # serves dist + /api on http://localhost:3001
 ```
 
 ## Troubleshooting
@@ -137,21 +185,29 @@ npm run server   # optional AI API: http://localhost:3001
 | Google button says "not enabled yet" | Enable the Google provider and add the redirect URL (step 2). |
 | Admin login says "This account is not an administrator" | Run `npm run create-admin` or the SQL in step 3. |
 | Admin panel is empty | Sign in with the admin account; the panel reads live Supabase data. |
-| AI agent says "Local guidance mode" | Add `GEMINI_API_KEY` or `OPENROUTER_API_KEY` and run `npm run server`. |
+| Diagnose shows "We could not reach the AI service" | Add `GEMINI_API_KEY` or `OPENROUTER_API_KEY`, restart `npm run server`, and check `GET /api/health`. |
 | `password authentication failed` in `create-admin` | Use the **secret** key, not the publishable key. |
+| Deep link like `/history/12` returns 404 on Vercel | Confirm `vercel.json` is committed; it rewrites every route to `index.html`. |
+| Google login returns to the wrong URL | Add the deployed `/dashboard` URL to Supabase Redirect URLs. |
 
 ## What changed in the app
 
-- Farmer sign-in uses **Supabase Auth (Google OAuth)**, with an email/password
-  fallback while Google is being configured.
+- The UI follows the CSE4104-7E-T11 design document: royal-blue theme, landing
+  hero, centred auth cards, dashboard quick actions, two-step diagnose page,
+  result and low-confidence states, guidance tabs, chat, history table, profile,
+  and a dark admin sidebar.
+- Every menu item is its own route under `src/pages/`, with shared header and
+  footer in `src/common/`. Deep links work on Vercel through `vercel.json`.
+- Farmer sign-in uses **Supabase Auth (Google OAuth)** with an email/password
+  fallback and a guest mode. Guests start with an empty dashboard and nothing they
+  do is saved.
 - Admin sign-in uses **Supabase email + password** and verifies the `admin` role.
-- Conversations, messages and profile details are saved in **Supabase** instead of
-  the browser. `localStorage` is only a fallback while the tables are missing.
-- All hard-coded demo content (fake users, fake diagnosis history, fake statistics
-  and the old preview notices) has been removed.
-- The admin panel lists real profiles, can promote/demote users, and can create,
-  publish and delete knowledge-base entries.
-- A floating **AI agent** can answer crop questions and open pages ("open my
-  profile", "start a new question", "open the admin panel").
-- The Node server no longer uses SQLite; it serves the built app and the optional
-  Gemini **or OpenRouter** endpoints (`/api/advice`, `/api/analyze`).
+- New accounts start with **no** diagnoses, conversations or statistics. All old
+  demo content has been removed.
+- Diagnoses, conversations, messages and profile details are saved in Supabase.
+  `localStorage` is only a fallback if the tables are missing.
+- Admins see counts only (never photos), can activate or deactivate accounts, and
+  can manage crops, diseases and care tips.
+- The Node server no longer uses SQLite. It serves the built app and the Gemini
+  **or** OpenRouter endpoints (`/api/advice`, `/api/analyze`); the same code is
+  re-exported as Vercel functions in `api/`.
