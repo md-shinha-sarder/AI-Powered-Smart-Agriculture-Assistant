@@ -4,7 +4,7 @@ import { useApp } from '../context/app-context.js'
 import LeafPhoto from '../common/LeafPhoto.jsx'
 
 export default function HomePage() {
-  const { t } = useApp()
+  const { session, t } = useApp()
   const navigate = useNavigate()
 
   return <div className="page home-page">
@@ -14,7 +14,9 @@ export default function HomePage() {
         <p>{t('heroText')}</p>
         <div className="home-actions">
           <button className="btn btn-primary btn-lg" type="button" onClick={() => navigate('/diagnose')}>{t('diagnoseLeaf')}</button>
-          <button className="btn btn-outline btn-lg" type="button" onClick={() => navigate('/register')}>{t('register')}</button>
+          <button className="btn btn-outline btn-lg" type="button" onClick={() => navigate(session ? '/dashboard' : '/register')}>
+            {session ? t('dashboard') : t('register')}
+          </button>
         </div>
       </div>
 

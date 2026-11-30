@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { Feather, History, LogIn, MessageCircle, ScanLine, UserRound, House } from 'lucide-react'
+import { Feather, History, LogIn, MessageCircle, ScanLine, UserRound, House, Sprout } from 'lucide-react'
 import { useApp } from '../context/app-context.js'
 import { initials } from '../lib/ai.js'
 
@@ -10,6 +10,7 @@ export default function Header() {
 
   const links = signedIn
     ? [
+        { to: '/', label: t('home'), end: true },
         { to: '/dashboard', label: t('dashboard') },
         { to: '/diagnose', label: t('diagnose') },
         { to: '/guidance', label: t('guidance') },
@@ -26,7 +27,7 @@ export default function Header() {
   return <>
     <header className="site-header">
       <div className="header-inner">
-        <Link className="brand" to={signedIn ? '/dashboard' : '/'}>
+        <Link className="brand" to="/">
           <span className="brand-mark"><Feather size={17} /></span>
           <span className="brand-text">Smart Agri Assistant</span>
         </Link>
@@ -69,6 +70,7 @@ export default function Header() {
     <nav className="tabbar" aria-label="Mobile navigation">
       <NavLink to="/" end className={({ isActive }) => (isActive ? 'tab-active' : '')}><House size={18} /><span>{t('home')}</span></NavLink>
       <NavLink to="/diagnose" className={({ isActive }) => (isActive ? 'tab-active' : '')}><ScanLine size={18} /><span>{t('diagnose')}</span></NavLink>
+      <NavLink to="/guidance" className={({ isActive }) => (isActive ? 'tab-active' : '')}><Sprout size={18} /><span>{t('guidance')}</span></NavLink>
       <NavLink to="/chat" className={({ isActive }) => (isActive ? 'tab-active' : '')}><MessageCircle size={18} /><span>{t('chat')}</span></NavLink>
       <NavLink to="/history" className={({ isActive }) => (isActive ? 'tab-active' : '')}><History size={18} /><span>{t('history')}</span></NavLink>
       {signedIn

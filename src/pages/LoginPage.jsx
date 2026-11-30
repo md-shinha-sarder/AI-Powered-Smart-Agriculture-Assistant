@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { LoaderCircle, ShieldCheck } from 'lucide-react'
 import GoogleMark from '../common/GoogleMark.jsx'
 import { useApp } from '../context/app-context.js'
@@ -9,13 +9,12 @@ import { useGoogleReady } from '../lib/useGoogle.js'
 export default function LoginPage() {
   const { session, authLoading, t, adoptSession, continueAsGuest } = useApp()
   const navigate = useNavigate()
-  const location = useLocation()
   const googleReady = useGoogleReady()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  const from = location.state?.from || '/dashboard'
+  const from = '/'
 
   if (!authLoading && session) return <Navigate to={from} replace />
 
@@ -27,7 +26,7 @@ export default function LoginPage() {
     setError('')
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/dashboard` },
+      options: { redirectTo: `${window.location.origin}/` },
     })
     if (oauthError) setError(friendlyAuthError(oauthError.message))
   }
@@ -58,7 +57,7 @@ export default function LoginPage() {
 
   function enterAsGuest() {
     continueAsGuest()
-    navigate('/dashboard')
+    navigate('/')
   }
 
   return <div className="auth-page">

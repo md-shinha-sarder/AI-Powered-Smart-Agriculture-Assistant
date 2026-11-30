@@ -12,7 +12,7 @@ export default function RegisterPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  if (!authLoading && session) return <Navigate to="/dashboard" replace />
+  if (!authLoading && session) return <Navigate to="/" replace />
 
   async function submit(event) {
     event.preventDefault()
@@ -33,14 +33,14 @@ export default function RegisterPage() {
         password,
         options: {
           data: { full_name: fullName, language: preferred },
-          emailRedirectTo: `${window.location.origin}/dashboard`,
+          emailRedirectTo: `${window.location.origin}/`,
         },
       })
       if (signUpError) throw signUpError
       setLanguage(preferred)
       if (data.session) {
         adoptSession(data.session)
-        navigate('/dashboard', { replace: true })
+        navigate('/', { replace: true })
       } else {
         setNotice('Account created. Check your email to confirm the address, then log in.')
       }
