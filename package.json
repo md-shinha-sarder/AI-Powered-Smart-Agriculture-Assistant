@@ -6,10 +6,8 @@
   "scripts": {
     "dev": "vite",
     "dev:client": "vite",
-    "start": "node server/index.js",
+    "start": "vite preview",
     "build": "vite build",
-    "check-setup": "node --env-file-if-exists=.env scripts/check-setup.mjs",
-    "create-admin": "node --env-file-if-exists=.env scripts/create-admin.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "server": "node server/index.js"
@@ -18,8 +16,7 @@
     "@supabase/supabase-js": "^2.119.2",
     "lucide-react": "^1.78.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
