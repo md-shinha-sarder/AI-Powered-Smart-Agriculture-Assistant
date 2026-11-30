@@ -346,6 +346,26 @@ AI-Powered-Smart-Agriculture-Assistant/
 
 ## Getting Started
 
+### Current app setup (Supabase)
+
+The implemented app lives in the repository root and uses **Supabase** for authentication and data storage.
+
+```bash
+npm install
+
+# 1. .env already contains VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY
+# 2. Run supabase/schema.sql once in the Supabase SQL editor
+# 3. Enable Google in Supabase: Authentication -> Providers -> Google
+# 4. Create the admin account:
+#    SUPABASE_SERVICE_ROLE_KEY=... ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run create-admin
+npm run dev        # frontend on http://localhost:5173
+npm run server     # optional AI agent on :3001 (GEMINI_API_KEY or OPENROUTER_API_KEY)
+```
+
+See [SUPABASE_SETUP.md](SUPABASE_SETUP.md) for the full checklist.
+
+> The template below describes the original plan and is not the current setup.
+
 > Setup steps below are a template. Adjust folder names and commands to match the final code.
 
 ### Prerequisites

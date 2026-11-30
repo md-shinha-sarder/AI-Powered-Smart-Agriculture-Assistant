@@ -8,10 +8,14 @@
     "dev:client": "vite",
     "start": "vite preview",
     "build": "vite build",
+    "check-setup": "node --env-file-if-exists=.env scripts/check-setup.mjs",
+    "create-admin": "node --env-file-if-exists=.env scripts/create-admin.mjs",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "server": "node server/index.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "lucide-react": "^1.78.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
