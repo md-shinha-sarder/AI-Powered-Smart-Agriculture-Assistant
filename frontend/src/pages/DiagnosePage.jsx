@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Camera, Feather, LoaderCircle, Upload } from 'lucide-react'
 import { useApp } from '../context/app-context.js'
 import { analyzeLeaf, crops, prepareImage } from '../lib/ai.js'
 
 export default function DiagnosePage() {
-  const { authLoading, session, guest, t, setLastResult, logAiError } = useApp()
+  const { t, setLastResult, logAiError } = useApp()
   const navigate = useNavigate()
   const location = useLocation()
   const fileInput = useRef(null)

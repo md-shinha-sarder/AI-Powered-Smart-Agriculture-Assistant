@@ -1,4 +1,4 @@
-import { aiConfigured, requestAdvice, requiredText, validateImage } from '../server/ai.js'
+import { aiConfigured, requestAdvice, requiredText, validateImage } from '../backend/ai.js'
 
 function readBody(request) {
   if (!request.body) return {}

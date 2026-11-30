@@ -1,4 +1,4 @@
-import { aiConfigured, aiProvider } from '../server/ai.js'
+import { aiConfigured, aiProvider } from '../backend/ai.js'
 
 export default function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store')

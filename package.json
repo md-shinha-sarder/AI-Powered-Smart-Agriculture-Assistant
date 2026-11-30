@@ -3,16 +3,19 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite",
     "dev:client": "vite",
-    "start": "node server/index.js",
+    "start": "node backend/index.js",
     "build": "vite build",
-    "check-setup": "node --env-file-if-exists=.env scripts/check-setup.mjs",
-    "create-admin": "node --env-file-if-exists=.env scripts/create-admin.mjs",
+    "check-setup": "node --env-file-if-exists=.env backend/scripts/check-setup.mjs",
+    "create-admin": "node --env-file-if-exists=.env backend/scripts/create-admin.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
-    "server": "node server/index.js"
+    "server": "node backend/index.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

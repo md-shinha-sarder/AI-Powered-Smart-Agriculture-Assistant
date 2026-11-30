@@ -7,7 +7,7 @@ import { translate } from '../lib/i18n.js'
 const GUEST_KEY = 'smartagri-guest'
 const LANGUAGE_KEY = 'smartagri-language'
 const LAST_RESULT_KEY = 'smartagri-last-result'
-const setupIssueMessage = 'The Supabase tables are not created yet. Run supabase/schema.sql in the Supabase SQL editor to enable saving.'
+const setupIssueMessage = 'The Supabase tables are not created yet. Run database/schema.sql in the Supabase SQL editor to enable saving.'
 
 const conversationsKey = (userId) => `smartagri-conversations:${userId}`
 const diagnosesKey = (userId) => `smartagri-diagnoses:${userId}`

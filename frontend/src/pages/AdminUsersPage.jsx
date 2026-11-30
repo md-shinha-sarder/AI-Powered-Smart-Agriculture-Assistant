@@ -17,7 +17,7 @@ export default function AdminUsersPage() {
         if (!active) return
         setUsers(data.users)
         setLoading(false)
-        if (data.missingTables) setError('The profiles table is missing. Run supabase/schema.sql first.')
+        if (data.missingTables) setError('The profiles table is missing. Run database/schema.sql first.')
       })
       .catch((loadError) => {
         if (!active) return

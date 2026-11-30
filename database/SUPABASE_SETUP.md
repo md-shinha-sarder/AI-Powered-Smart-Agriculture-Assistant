@@ -24,7 +24,7 @@ the AI key, and prints the exact fix for anything that is missing.
 
 1. Open the Supabase dashboard for `iecfounkmbpujzhdyznn`.
 2. Go to **SQL Editor → New query**.
-3. Paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
+3. Paste the whole contents of [`schema.sql`](schema.sql) and click **Run**.
 
 This creates and protects:
 
@@ -46,7 +46,7 @@ Google/email sign-up, and row-level security so farmers only see their own data.
 
 > The app shows an amber "tables are not created yet" banner until this is done.
 > The old demo accounts can be removed with
-> [`supabase/cleanup-demo-data.sql`](supabase/cleanup-demo-data.sql) (run it once
+> [`cleanup-demo-data.sql`](cleanup-demo-data.sql) (run it once
 > in the SQL editor). The schema itself seeds **no** sample users or rows.
 
 ## 2. Enable Google sign-in (required for farmer Google login)
@@ -95,8 +95,8 @@ for an existing user, and promotes the matching `profiles` row.
 
 ### Option B — SQL editor only
 
-1. Run `supabase/schema.sql` first.
-2. Open [`supabase/create-admin.sql`](supabase/create-admin.sql).
+1. Run `database/schema.sql` first.
+2. Open [`create-admin.sql`](create-admin.sql).
 3. Replace the email and password at the top, then run the whole file in
    **SQL Editor → New query**.
 
@@ -114,7 +114,7 @@ Leaf diagnosis needs a real model key. Without one, the Diagnose page honestly
 shows **"We could not reach the AI service."** and never invents a result. The
 Chat page keeps working with safe local guidance.
 
-The local server and the Vercel functions in `api/` share `server/ai.js`. Add
+The local server and the Vercel functions in `api/` share `backend/ai.js`. Add
 **one** of these to `.env`:
 
 ```env
@@ -181,7 +181,7 @@ npm start        # serves dist + /api on http://localhost:3001
 
 | Symptom | Fix |
 | --- | --- |
-| Amber "tables are not created yet" banner | Run `supabase/schema.sql` (step 1). |
+| Amber "tables are not created yet" banner | Run `database/schema.sql` (step 1). |
 | Google button says "not enabled yet" | Enable the Google provider and add the redirect URL (step 2). |
 | Admin login says "This account is not an administrator" | Run `npm run create-admin` or the SQL in step 3. |
 | Admin panel is empty | Sign in with the admin account; the panel reads live Supabase data. |

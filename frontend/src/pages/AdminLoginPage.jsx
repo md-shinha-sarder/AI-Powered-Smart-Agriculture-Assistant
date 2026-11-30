@@ -39,7 +39,7 @@ export default function AdminLoginPage() {
       if (profileError) {
         if (isMissingTableError(profileError)) {
           await supabase.auth.signOut()
-          throw new Error('The Supabase tables are missing. Run supabase/schema.sql in the SQL editor first.')
+          throw new Error('The Supabase tables are missing. Run database/schema.sql in the SQL editor first.')
         }
         throw profileError
       }

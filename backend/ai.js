@@ -100,6 +100,12 @@ export async function requestGeminiAdvice(payload) {
   return answer
 }
 
+function appReferer() {
+  if (process.env.PUBLIC_APP_URL) return process.env.PUBLIC_APP_URL
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`
+  return 'http://localhost:5173'
+}
+
 export async function requestOpenRouterAdvice(payload) {
   const model = process.env.OPENROUTER_MODEL || 'google/gemini-2.0-flash-001'
   const content = [{ type: 'text', text: buildPrompt(payload) }]
@@ -110,7 +116,7 @@ export async function requestOpenRouterAdvice(payload) {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-      'HTTP-Referer': process.env.PUBLIC_APP_URL || 'http://localhost:5173',
+      'HTTP-Referer': appReferer(),
       'X-Title': 'Smart Agri Assistant',
     },
     signal: AbortSignal.timeout(45000),
@@ -166,7 +172,7 @@ export async function analyzeOpenRouterLeaf(payload) {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-      'HTTP-Referer': process.env.PUBLIC_APP_URL || 'http://localhost:5173',
+      'HTTP-Referer': appReferer(),
       'X-Title': 'Smart Agri Assistant',
     },
     signal: AbortSignal.timeout(45000),

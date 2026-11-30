@@ -66,7 +66,7 @@ async function main() {
     const { status, body } = await getJson(`/rest/v1/${table}?select=*&limit=0`, publishableKey)
     const missingTable = status === 404 || body?.code === 'PGRST205'
     if (missingTable) missing.push(table)
-    record(`Table ${table}`, !missingTable, missingTable ? 'missing' : `HTTP ${status}`, 'Run supabase/schema.sql in the SQL Editor')
+    record(`Table ${table}`, !missingTable, missingTable ? 'missing' : `HTTP ${status}`, 'Run database/schema.sql in the SQL Editor')
   }
   if (missing.length === 0) {
     record('Schema', true, 'all tables present')

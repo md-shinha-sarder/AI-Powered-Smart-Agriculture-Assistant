@@ -1,5 +1,5 @@
 -- Smart Agri Assistant — create or update an email/password administrator
--- Run this AFTER supabase/schema.sql, in: Supabase Dashboard → SQL Editor → New query → Run.
+-- Run this AFTER database/schema.sql, in: Supabase Dashboard → SQL Editor → New query → Run.
 --
 -- 1. Replace the email and password below.
 -- 2. Run the whole file.

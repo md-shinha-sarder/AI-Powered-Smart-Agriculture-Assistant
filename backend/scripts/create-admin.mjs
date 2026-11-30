@@ -6,7 +6,7 @@ const email = process.env.ADMIN_EMAIL
 const password = process.env.ADMIN_PASSWORD
 const fullName = process.env.ADMIN_NAME || 'Administrator'
 
-const SCHEMA_HINT = 'Run supabase/schema.sql in the Supabase dashboard → SQL Editor → New query → Run, then run `npm run create-admin` again.'
+const SCHEMA_HINT = 'Run database/schema.sql in the Supabase dashboard → SQL Editor → New query → Run, then run `npm run create-admin` again.'
 
 function fail(message, details) {
   console.error(`\n✖ ${message}\n`)

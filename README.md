@@ -2,10 +2,10 @@
 
 ### Crop Disease Detection and Intelligent Farming Recommendation System
 
-![React](https://img.shields.io/badge/Frontend-React%20%2F%20Next.js-20232A?logo=react&logoColor=61DAFB)
-![Tailwind](https://img.shields.io/badge/Styling-Tailwind%20CSS-0F172A?logo=tailwindcss&logoColor=38BDF8)
-![Node.js](https://img.shields.io/badge/Backend-Node.js%20%2B%20Express-1B5E20?logo=nodedotjs&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-1F3A7A?logo=postgresql&logoColor=white)
+![React](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite-20232A?logo=react&logoColor=61DAFB)
+![CSS](https://img.shields.io/badge/Styling-Custom%20CSS-1572B6?logo=css3&logoColor=white)
+![Node.js](https://img.shields.io/badge/Backend-Node.js%20%2B%20Vercel%20API-1B5E20?logo=nodedotjs&logoColor=white)
+![Supabase](https://img.shields.io/badge/Database-Supabase%20PostgreSQL-1F3A7A?logo=postgresql&logoColor=white)
 ![AI](https://img.shields.io/badge/AI-OpenRouter%20%7C%20Gemini-6A3D9A)
 ![Course](https://img.shields.io/badge/CSE%204104-Software%20Development%20III-B36B00)
 
@@ -100,16 +100,16 @@ The app also offers fertilizer, watering and cultivation guidance, a farming cha
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React (or Next.js), Tailwind CSS |
-| Backend | Node.js, Express.js |
-| Authentication | JWT, bcrypt |
+| Frontend | React 19, Vite, React Router, Lucide Icons, Custom CSS (`frontend/src/styles/app.css`) |
+| Backend | Node.js HTTP server (`backend/index.js`) & Vercel Serverless Functions (`api/`) |
+| Authentication | Supabase Auth (Google OAuth, Email/Password, Guest mode) |
 | API | REST APIs (JSON over HTTPS) |
-| Database | PostgreSQL |
-| Image Storage | Supabase Storage or Cloudinary |
-| AI and Image Analysis | OpenRouter API or Google Gemini API (multimodal) |
-| Knowledge Base | Curated seed database of Bangladeshi crops and diseases |
+| Database | Supabase PostgreSQL with Row-Level Security (`database/schema.sql`) |
+| Image Processing | Client-side resize & thumbnail generation via HTML5 Canvas |
+| AI and Image Analysis | OpenRouter API or Google Gemini API (multimodal, with local guidance fallback for chat) |
+| Knowledge Base | Curated Bangladeshi crops, diseases, and care tips (English & Bangla) |
 
-> The frontend framework (React or Next.js), the image-storage service (Supabase Storage or Cloudinary) and the AI API (OpenRouter or Gemini) are alternatives still under consideration. The backend calls only one AI API at a time.
+> The backend calls only one AI provider at a time (`OPENROUTER_API_KEY` or `GEMINI_API_KEY`). Diagnosis photos are resized in the browser before upload.
 
 ---
 
@@ -268,7 +268,7 @@ erDiagram
 
 ## Requirements Summary
 
-The full list is in the [SRS](docs/CSE4104-7E-T11_SRS.pdf). Here is a short summary.
+The full list is in the [SRS](documentation/CSE4104-7E-T11_SRS.pdf). Here is a short summary.
 
 ### Functional requirements (FR-01 to FR-30)
 
@@ -325,21 +325,32 @@ The full list is in the [SRS](docs/CSE4104-7E-T11_SRS.pdf). Here is a short summ
 
 ```text
 AI-Powered-Smart-Agriculture-Assistant/
-├── api/                     # Vercel functions: health, advice, analyze
-├── server/                  # Local API server + shared AI provider logic
+├── frontend/                # React + Vite web client
+│   ├── index.html
+│   └── src/
+│       ├── common/          # Header, Footer, SiteLayout, AdminLayout, shared UI
+│       ├── context/         # Session, profile, diagnoses and chat state
+│       ├── lib/             # Supabase client, AI calls, translations, admin queries
+│       ├── pages/           # One file per route
+│       ├── styles/app.css   # Royal-blue design system
+│       ├── App.jsx          # Route table
+│       └── main.jsx
+├── backend/                 # Local Node API server, AI logic, and admin CLI scripts
 │   ├── ai.js                # Gemini/OpenRouter prompts and requests
-│   └── index.js             # Local API server; serves dist in production
-├── src/
-│   ├── common/              # Header, Footer, SiteLayout, AdminLayout, shared UI
-│   ├── context/             # Session, profile, diagnoses and chat state
-│   ├── lib/                 # Supabase client, AI calls, translations, admin queries
-│   ├── pages/               # One file per route
-│   ├── styles/app.css       # Royal-blue design system
-│   ├── App.jsx              # Route table
-│   └── main.jsx
-├── supabase/                # schema.sql, create-admin.sql, cleanup-demo-data.sql
-├── scripts/                 # create-admin.mjs, check-setup.mjs
-├── vercel.json              # Vercel build and SPA rewrites
+│   ├── index.js             # Local API server; serves dist in production
+│   └── scripts/             # create-admin.mjs, check-setup.mjs
+├── api/                     # Vercel serverless functions (health, advice, analyze)
+├── database/                # Supabase PostgreSQL schema and setup guides
+│   ├── schema.sql
+│   ├── create-admin.sql
+│   ├── cleanup-demo-data.sql
+│   └── SUPABASE_SETUP.md
+├── documentation/           # Course deliverables (Proposal, Team Info, SRS, System Design)
+├── design/                  # Architecture, ER, Use Case, and Activity diagrams
+├── vercel.json              # Vercel build, headers, and SPA rewrites
+├── vite.config.js           # Vite config pointing to frontend/
+├── eslint.config.js
+├── package.json
 └── .env.example
 ```
 
@@ -377,9 +388,9 @@ cp .env.example .env   # then fill in the values below
 npm run check-setup    # audits Supabase tables, Google, admin and AI key
 ```
 
-1. Run `supabase/schema.sql` in **Supabase Dashboard → SQL Editor**. It creates `profiles`, `conversations`, `messages`, `diagnoses`, `knowledge_base` and `ai_errors`, with row-level security.
+1. Run `database/schema.sql` in **Supabase Dashboard → SQL Editor**. It creates `profiles`, `conversations`, `messages`, `diagnoses`, `knowledge_base` and `ai_errors`, with row-level security.
 2. Enable **Authentication → Providers → Google**, then add your site URLs under **Authentication → URL Configuration**.
-3. Create the administrator with `npm run create-admin` (needs `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`), or use `supabase/create-admin.sql`.
+3. Create the administrator with `npm run create-admin` (needs `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`), or use `database/create-admin.sql`.
 4. Add `GEMINI_API_KEY` **or** `OPENROUTER_API_KEY` for leaf diagnosis. Without a key, Diagnose shows the honest "We could not reach the AI service" state and Chat uses local guidance.
 
 ```bash
@@ -387,7 +398,7 @@ npm run dev      # frontend on http://localhost:5173
 npm run server   # AI API on http://localhost:3001 (Vite proxies /api)
 ```
 
-See [SUPABASE_SETUP.md](SUPABASE_SETUP.md) for the full checklist and troubleshooting.
+See [database/SUPABASE_SETUP.md](database/SUPABASE_SETUP.md) for the full checklist and troubleshooting.
 
 ### Environment variables
 
@@ -447,14 +458,28 @@ Diagnosis photos are resized in the browser before upload, so requests stay belo
 
 ---
 
-## Project Documents
+## Project Documents & Design
 
-| Document | File |
-|---|---|
-| Software Requirements Specification (SRS) | [docs/CSE4104-7E-T11_SRS.pdf](docs/CSE4104-7E-T11_SRS.pdf) |
-| System Architecture Diagram | [docs/CSE4104-7E-T11_ArchitectureDiagram.pdf](docs/CSE4104-7E-T11_ArchitectureDiagram.pdf) |
-| ER Diagram | [docs/CSE4104-7E-T11_ErDiagram.pdf](docs/CSE4104-7E-T11_ErDiagram.pdf) |
-| Use Case Diagram | [docs/CSE4104-7E-T11_UseCaseDiagram.pdf](docs/CSE4104-7E-T11_UseCaseDiagram.pdf) |
+### Documentation (`documentation/`)
+
+| Week | Document | File |
+|---|---|---|
+| Week 1 | Preliminary Project Description & Team Info | [documentation/CSE4104-7E-T11_Week01.pdf](documentation/CSE4104-7E-T11_Week01.pdf) |
+| Week 2 | Project Proposal | [documentation/CSE4104-7A-T01_Proposal.pdf](documentation/CSE4104-7A-T01_Proposal.pdf) |
+| Week 2 | Team Information | [documentation/CSE4104-7E-T11_TeamInfo.pdf](documentation/CSE4104-7E-T11_TeamInfo.pdf) |
+| Week 3 | Software Requirements Specification (SRS) | [documentation/CSE4104-7E-T11_SRS.pdf](documentation/CSE4104-7E-T11_SRS.pdf) |
+| Week 4 | System Design Document | [documentation/CSE4104-7E-T11_SystemDesign.pdf](documentation/CSE4104-7E-T11_SystemDesign.pdf) |
+
+### System Design Diagrams (`design/`)
+
+| Week | Diagram | File |
+|---|---|---|
+| Week 3 | System Architecture Diagram | [design/CSE4104-7E-T11_ArchitectureDiagram.pdf](design/CSE4104-7E-T11_ArchitectureDiagram.pdf) |
+| Week 3 | Entity Relationship (ER) Diagram | [design/CSE4104-7E-T11_ErDiagram.pdf](design/CSE4104-7E-T11_ErDiagram.pdf) |
+| Week 3 | Use Case Diagram | [design/CSE4104-7E-T11_UseCaseDiagram.pdf](design/CSE4104-7E-T11_UseCaseDiagram.pdf) |
+| Week 4 | Activity Diagrams | [design/CSE4104-7E-T11_ActivityDiagram.pdf](design/CSE4104-7E-T11_ActivityDiagram.pdf) |
+| Week 4 | Entity Relationship (ER) Diagram (Updated) | [design/CSE4104-7E-T11_ErDiagram-updated.pdf](design/CSE4104-7E-T11_ErDiagram-updated.pdf) |
+| Week 4 | Use Case Diagram (Updated) | [design/CSE4104-7E-T11_UseCaseDiagram-updated.pdf](design/CSE4104-7E-T11_UseCaseDiagram-updated.pdf) |
 
 ---
 
