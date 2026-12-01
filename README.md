@@ -11,10 +11,11 @@
 
 A web application that helps farmers identify possible plant-leaf diseases from a photo and get simple, practical crop-care guidance in a Bangla-friendly interface.
 
+
 > **Important:** This tool gives early information only. It is not a replacement for a professional agricultural diagnosis. When an image is unclear or the confidence is low, the app advises users to consult a local agricultural extension officer, especially before using any pesticide.
 
 ---
-
+ 
 ## Table of Contents
 
 1. [Project Information](#project-information)
