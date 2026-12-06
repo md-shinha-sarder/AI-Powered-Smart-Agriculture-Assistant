@@ -73,7 +73,7 @@ export default function HistoryPage() {
                 </thead>
                 <tbody>
                   {visible.map((item) => {
-                    const thumb = item.photoThumb || item.photo_thumb
+                    const thumb = item.image_url || item.photoThumb || item.photo_thumb
                     const created = item.created_at || item.createdAt
                     return <tr key={item.id}>
                       <td>{thumb ? <img className="thumb" src={thumb} alt={`${item.crop} leaf`} /> : <LeafPhoto className="thumb" />}</td>

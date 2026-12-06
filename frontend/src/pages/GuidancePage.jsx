@@ -1,14 +1,39 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BookOpen, Droplets, Feather, Leaf, ScanLine } from 'lucide-react'
 import { useApp } from '../context/app-context.js'
-import { cropGuidance, crops } from '../lib/ai.js'
+import { cropGuidance, fetchCropGuidance } from '../lib/ai.js'
 
 export default function GuidancePage() {
-  const { t } = useApp()
+  const { language, supportedCrops, t } = useApp()
   const navigate = useNavigate()
-  const [crop, setCrop] = useState('Rice')
-  const guide = cropGuidance[crop]
+  const [selectedCrop, setSelectedCrop] = useState(supportedCrops[0] || { crop_id: 1, name_en: 'Rice', name_bn: 'ধান' })
+  const [remoteGuide, setRemoteGuide] = useState(null)
+
+  const langCode = language === 'Bangla' ? 'bn' : 'en'
+  const activeCrop = supportedCrops.find((c) => c.crop_id === selectedCrop.crop_id || c.name_en === selectedCrop.name_en) || supportedCrops[0]
+
+  useEffect(() => {
+    if (!activeCrop) return
+    let active = true
+    fetchCropGuidance(activeCrop.crop_id, langCode)
+      .then((data) => {
+        if (!active) return
+        setRemoteGuide({
+          fertilizer: (data.guidance?.fertilizer || []).map((item) => item.content || item.content_en),
+          watering: (data.guidance?.watering || []).map((item) => item.content || item.content_en),
+          cultivation: (data.guidance?.cultivation || []).map((item) => item.content || item.content_en),
+          diseases: (data.diseases || []).map((d) => d.name || d.name_en),
+        })
+      })
+      .catch(() => {
+        if (active) setRemoteGuide(null)
+      })
+    return () => { active = false }
+  }, [activeCrop, langCode])
+
+  const fallback = cropGuidance[activeCrop?.name_en] || cropGuidance.Rice
+  const guide = remoteGuide || fallback
 
   return <div className="page">
     <div className="page-head">
@@ -19,14 +44,14 @@ export default function GuidancePage() {
     </div>
 
     <div className="crop-tabs" role="tablist" aria-label="Crops">
-      {crops.map((name) => <button
-        key={name}
+      {supportedCrops.map((item) => <button
+        key={item.crop_id}
         type="button"
         role="tab"
-        aria-selected={crop === name}
-        className={`crop-tab${crop === name ? ' active' : ''}`}
-        onClick={() => setCrop(name)}
-      >{name}</button>)}
+        aria-selected={activeCrop?.crop_id === item.crop_id}
+        className={`crop-tab${activeCrop?.crop_id === item.crop_id ? ' active' : ''}`}
+        onClick={() => setSelectedCrop(item)}
+      >{langCode === 'bn' ? (item.name_bn || item.name_en) : item.name_en}</button>)}
     </div>
 
     <div className="guidance-grid">
@@ -46,12 +71,12 @@ export default function GuidancePage() {
 
     <div className="disease-band">
       <div>
-        <h2>{t('commonDiseases')} {crop}</h2>
+        <h2>{t('commonDiseases')} {langCode === 'bn' ? (activeCrop?.name_bn || activeCrop?.name_en) : activeCrop?.name_en}</h2>
         <div className="disease-chips">
           {guide.diseases.map((name) => <span className="chip" key={name}><Leaf size={11} /> {name}</span>)}
         </div>
       </div>
-      <button className="btn btn-primary" type="button" onClick={() => navigate('/diagnose', { state: { crop } })}>
+      <button className="btn btn-primary" type="button" onClick={() => navigate('/diagnose', { state: { crop: activeCrop?.name_en } })}>
         <ScanLine size={15} /> {t('checkLeaf')}
       </button>
     </div>

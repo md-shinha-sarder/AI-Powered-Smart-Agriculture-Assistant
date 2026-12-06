@@ -5,6 +5,8 @@ import babel from '@rolldown/plugin-babel'
 import { defineConfig } from 'vite'
 
 const rootDir = dirname(fileURLToPath(import.meta.url))
+const backendPort = Number(process.env.PORT || 3001)
+const backendTarget = `http://127.0.0.1:${backendPort}`
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -20,7 +22,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://127.0.0.1:3001',
+      '/api': { target: backendTarget, changeOrigin: true },
+      '/uploads': { target: backendTarget, changeOrigin: true },
     },
   },
 })

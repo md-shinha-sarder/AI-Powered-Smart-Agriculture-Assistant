@@ -2,26 +2,29 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Camera, Feather, LoaderCircle, Upload } from 'lucide-react'
 import { useApp } from '../context/app-context.js'
-import { analyzeLeaf, crops, prepareImage } from '../lib/ai.js'
+import { analyzeLeaf, prepareImage } from '../lib/ai.js'
 
 export default function DiagnosePage() {
-  const { t, setLastResult, logAiError } = useApp()
+  const { language, supportedCrops, t, setLastResult } = useApp()
   const navigate = useNavigate()
   const location = useLocation()
   const fileInput = useRef(null)
   const cameraInput = useRef(null)
 
-  const [crop, setCrop] = useState(location.state?.crop && crops.includes(location.state.crop) ? location.state.crop : 'Rice')
+  const initialCrop = supportedCrops.find((c) => c.name_en === location.state?.crop) || supportedCrops[0]
+  const [selectedCrop, setSelectedCrop] = useState(initialCrop)
   const [photo, setPhoto] = useState(null)
   const [analyzing, setAnalyzing] = useState(false)
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
 
+  const activeCrop = supportedCrops.find(
+    (c) => c.crop_id === selectedCrop?.crop_id || c.name_en === selectedCrop?.name_en,
+  ) || supportedCrops[0]
+
   useEffect(() => {
     setLastResult(null)
   }, [setLastResult])
-
-  /* Diagnose is open to everyone — guests, visitors and signed-in users */
 
   async function pickFile(file) {
     if (!file) return
@@ -36,14 +39,20 @@ export default function DiagnosePage() {
   }
 
   async function analyze() {
-    if (!photo || analyzing) return
+    if (!photo || analyzing || !activeCrop) return
     setAnalyzing(true)
     setError('')
     try {
-      const result = await analyzeLeaf({ crop, image: { data: photo.data, mimeType: photo.mimeType } })
+      const result = await analyzeLeaf({
+        cropId: activeCrop.crop_id,
+        crop: activeCrop.name_en,
+        image: { data: photo.data, mimeType: photo.mimeType },
+        language,
+      })
       setLastResult({
         ...result,
-        crop,
+        crop: activeCrop.name_en,
+        crop_id: activeCrop.crop_id,
         photoPreview: photo.preview,
         photoThumb: photo.thumb,
         photoName: photo.name,
@@ -52,7 +61,6 @@ export default function DiagnosePage() {
       navigate('/result')
     } catch (analyzeError) {
       setError(analyzeError.message || 'The AI service is unavailable.')
-      logAiError({ crop, message: analyzeError.message || 'Unknown AI error' })
     } finally {
       setAnalyzing(false)
     }
@@ -77,13 +85,13 @@ export default function DiagnosePage() {
       <section className="step-card">
         <h2>{t('step1')}</h2>
         <div className="crop-grid">
-          {crops.map((name) => <button
-            key={name}
+          {supportedCrops.map((item) => <button
+            key={item.crop_id}
             type="button"
-            className={`crop-chip${crop === name ? ' active' : ''}`}
-            onClick={() => setCrop(name)}
+            className={`crop-chip${activeCrop?.crop_id === item.crop_id ? ' active' : ''}`}
+            onClick={() => setSelectedCrop(item)}
           >
-            <Feather size={13} /> {name}
+            <Feather size={13} /> {language === 'Bangla' ? (item.name_bn || item.name_en) : item.name_en}
           </button>)}
         </div>
         <p className="supported">{t('supported')}</p>
@@ -96,7 +104,7 @@ export default function DiagnosePage() {
           <AlertTriangle size={18} />
           <div>
             <b>{t('aiErrorTitle')}</b>
-            <span>{t('aiErrorText')}</span>
+            <span>{error || t('aiErrorText')}</span>
           </div>
         </div>}
 

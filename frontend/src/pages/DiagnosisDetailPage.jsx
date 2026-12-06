@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, LoaderCircle, Trash2 } from 'lucide-react'
 import { useApp } from '../context/app-context.js'
+import { apiRequest } from '../lib/api.js'
 import { formatDate, formatDateTime } from '../lib/ai.js'
 import LeafPhoto from '../common/LeafPhoto.jsx'
 import DiagnosisSummary from '../common/DiagnosisSummary.jsx'
@@ -10,15 +11,36 @@ export default function DiagnosisDetailPage() {
   const { authLoading, session, diagnoses, diagnosesLoading, deleteDiagnosis, t } = useApp()
   const { id } = useParams()
   const navigate = useNavigate()
+  const [detail, setDetail] = useState(null)
+  const [loadedId, setLoadedId] = useState(null)
   const [pending, setPending] = useState(false)
   const [deleting, setDeleting] = useState(false)
+
+  useEffect(() => {
+    if (!session || !id) return
+    let active = true
+    apiRequest(`/api/diagnoses/${encodeURIComponent(id)}`)
+      .then((data) => {
+        if (active) setDetail(data.diagnosis)
+      })
+      .catch(() => {
+        if (active) setDetail(null)
+      })
+      .finally(() => {
+        if (active) setLoadedId(id)
+      })
+    return () => { active = false }
+  }, [session, id])
 
   if (authLoading) return <div className="loading-state"><LoaderCircle size={16} className="spin" /> {t('loading')}</div>
   if (!session) return <Navigate to="/login" replace state={{ from: `/history/${id}` }} />
 
-  const item = diagnoses.find((entry) => entry.id === id)
+  const item = detail || diagnoses.find((entry) => String(entry.id) === String(id))
+  const detailLoading = Boolean(session && id && loadedId !== id)
 
-  if (!item && diagnosesLoading) return <div className="loading-state"><LoaderCircle size={16} className="spin" /> {t('loading')}</div>
+  if (!item && (diagnosesLoading || detailLoading)) {
+    return <div className="loading-state"><LoaderCircle size={16} className="spin" /> {t('loading')}</div>
+  }
 
   if (!item) return <div className="page">
     <div className="notfound-card">
@@ -29,7 +51,7 @@ export default function DiagnosisDetailPage() {
   </div>
 
   const created = item.created_at || item.createdAt
-  const thumb = item.photoThumb || item.photo_thumb
+  const thumb = item.image_url || item.photoThumb || item.photo_thumb
   const normalized = {
     ...item,
     see: item.see ?? [],

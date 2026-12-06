@@ -1,3 +1,5 @@
+import { apiBaseUrl, apiRequest, getAuthToken } from './api.js'
+
 export const crops = ['Rice', 'Potato', 'Tomato', 'Brinjal', 'Maize', 'Jute']
 
 export const stages = ['Seedling', 'Vegetative', 'Flowering', 'Fruiting / grain filling', 'Harvest']
@@ -156,14 +158,23 @@ export function buildLocalAdvice({ crop, stage, region, language, hasPhoto }) {
 
 export async function askAdvisor(payload) {
   try {
-    const response = await fetch('/api/advice', {
+    const token = getAuthToken()
+    const headers = { 'Content-Type': 'application/json' }
+    if (token) headers.Authorization = `Bearer ${token}`
+    const response = await fetch(`${apiBaseUrl()}/api/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      headers,
+      body: JSON.stringify({
+        message: payload.question,
+        crop: payload.crop,
+        stage: payload.stage,
+        region: payload.region,
+        language: payload.language,
+      }),
     })
     if (response.ok) {
       const data = await response.json()
-      if (data?.answer) return data.answer
+      if (data?.reply || data?.answer) return data.reply || data.answer
     }
   } catch {
     // The AI server is optional; fall back to local guidance.
@@ -179,7 +190,7 @@ export async function askAdvisor(payload) {
 
 export async function checkAiHealth() {
   try {
-    const response = await fetch('/api/health')
+    const response = await fetch(`${apiBaseUrl()}/api/health`)
     if (!response.ok) return false
     const data = await response.json()
     return Boolean(data?.configured)
@@ -188,21 +199,35 @@ export async function checkAiHealth() {
   }
 }
 
-export async function analyzeLeaf({ crop, image }) {
-  const response = await fetch('/api/analyze', {
+export async function fetchSupportedCrops(lang = 'en') {
+  const data = await apiRequest(`/api/crops?lang=${encodeURIComponent(lang)}`)
+  return data.crops || []
+}
+
+export async function fetchCropGuidance(cropId, lang = 'en') {
+  return apiRequest(`/api/crops/${encodeURIComponent(cropId)}/guidance?lang=${encodeURIComponent(lang)}`)
+}
+
+export async function analyzeLeaf({ crop, cropId, image, language }) {
+  const data = await apiRequest('/api/diagnoses/analyze', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ crop, image }),
+    body: {
+      crop_id: cropId,
+      crop,
+      image,
+      language: language === 'Bangla' ? 'bn' : 'en',
+    },
   })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data?.error || 'The AI service is unavailable.')
   if (!data?.result) throw new Error('The AI service returned no result.')
   return {
+    crop_id: data.crop_id,
+    disease_id: data.disease_id ?? null,
+    is_healthy: Boolean(data.is_healthy),
     result: String(data.result).slice(0, 80),
     confidence: Math.max(0, Math.min(100, Math.round(Number(data.confidence) || 0))),
     summary: typeof data.summary === 'string' ? data.summary.slice(0, 1000) : '',
     see: Array.isArray(data.see) ? data.see.slice(0, 4).map(String) : [],
-    actions: Array.isArray(data.actions) ? data.actions.slice(0, 5).map(String) : [],
+    actions: Array.isArray(data.actions) ? data.actions.slice(0, 6).map(String) : [],
   }
 }
 

@@ -1,22 +1,30 @@
 import { useEffect, useState } from 'react'
-import { LoaderCircle } from 'lucide-react'
-import { fetchKnowledge, knowledgeCategories, saveKnowledge } from '../lib/admin.js'
-import { crops } from '../lib/ai.js'
+import { LoaderCircle, Trash2 } from 'lucide-react'
+import { deleteKnowledge, fetchKnowledge, knowledgeCategories, saveKnowledge } from '../lib/admin.js'
 
-const blank = (category) => ({
+const TIP_TYPES = ['fertilizer', 'watering', 'cultivation', 'prevention', 'care']
+
+const blankForm = (category, crops = []) => ({
   id: null,
   category,
-  crop: 'Rice',
-  title: '',
+  crop_id: crops[0]?.crop_id || 1,
+  disease_id: '',
+  name_en: '',
   name_bn: '',
-  description: '',
-  published: true,
+  symptoms_en: '',
+  symptoms_bn: '',
+  tip_type: 'prevention',
+  content_en: '',
+  content_bn: '',
+  is_active: true,
 })
 
 export default function AdminKnowledgeBasePage() {
   const [category, setCategory] = useState('Diseases')
+  const [crops, setCrops] = useState([])
+  const [diseases, setDiseases] = useState([])
   const [entries, setEntries] = useState([])
-  const [form, setForm] = useState(blank('Diseases'))
+  const [form, setForm] = useState(blankForm('Diseases'))
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [version, setVersion] = useState(0)
@@ -25,54 +33,78 @@ export default function AdminKnowledgeBasePage() {
 
   useEffect(() => {
     let active = true
-    fetchKnowledge(category)
-      .then((rows) => { if (active) { setEntries(rows); setLoading(false) } })
-      .catch((loadError) => { if (active) { setError(loadError.message || 'Could not load the knowledge base.'); setLoading(false) } })
+    Promise.all([
+      fetchKnowledge('Crops'),
+      fetchKnowledge('Diseases'),
+      fetchKnowledge(category),
+    ])
+      .then(([cropRows, diseaseRows, rows]) => {
+        if (!active) return
+        setCrops(cropRows)
+        setDiseases(diseaseRows)
+        setEntries(rows)
+        setForm((current) => ({ ...current, crop_id: current.crop_id || cropRows[0]?.crop_id || 1 }))
+        setLoading(false)
+      })
+      .catch((loadError) => {
+        if (!active) return
+        setError(loadError.message || 'Could not load the knowledge base.')
+        setLoading(false)
+      })
     return () => { active = false }
   }, [category, version])
 
   function switchCategory(next) {
     setCategory(next)
-    setForm(blank(next))
+    setForm(blankForm(next, crops))
     setLoading(true)
     setNotice('')
     setError('')
   }
 
+  function entryId(entry) {
+    return entry.crop_id && category === 'Crops'
+      ? entry.crop_id
+      : entry.disease_id && category === 'Diseases'
+        ? entry.disease_id
+        : entry.tip_id
+  }
+
   function edit(entry) {
     setForm({
-      id: entry.id,
+      id: entryId(entry),
       category,
-      crop: entry.crop || 'Rice',
-      title: entry.title || '',
+      crop_id: entry.crop_id || crops[0]?.crop_id || 1,
+      disease_id: entry.disease_id ? String(entry.disease_id) : '',
+      name_en: entry.name_en || '',
       name_bn: entry.name_bn || '',
-      description: entry.description || '',
-      published: entry.published ?? true,
+      symptoms_en: entry.symptoms_en || '',
+      symptoms_bn: entry.symptoms_bn || '',
+      tip_type: entry.tip_type || 'prevention',
+      content_en: entry.content_en || '',
+      content_bn: entry.content_bn || '',
+      is_active: entry.is_active ?? true,
     })
     setNotice('')
     setError('')
   }
 
   function addNew() {
-    setForm(blank(category))
+    setForm(blankForm(category, crops))
     setNotice('')
     setError('')
   }
 
   async function submit(event) {
     event.preventDefault()
-    if (!form.title.trim()) {
-      setError('Give this entry a name first.')
-      return
-    }
     setSaving(true)
     setError('')
     setNotice('')
     try {
-      await saveKnowledge({ ...form, title: form.title.trim() })
+      await saveKnowledge(category, form)
       setVersion((current) => current + 1)
       setNotice('Saved.')
-      setForm((current) => ({ ...current, id: current.id ?? 'saved' }))
+      setForm(blankForm(category, crops))
     } catch (saveError) {
       setError(saveError.message || 'Could not save this entry.')
     } finally {
@@ -80,8 +112,28 @@ export default function AdminKnowledgeBasePage() {
     }
   }
 
+  async function removeEntry() {
+    if (!form.id) return
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      await deleteKnowledge(category, form.id)
+      setVersion((current) => current + 1)
+      setNotice('Deleted.')
+      setForm(blankForm(category, crops))
+    } catch (deleteError) {
+      setError(deleteError.message || 'Could not delete this entry.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const isCrops = category === 'Crops'
   const isDisease = category === 'Diseases'
-  const noun = isDisease ? 'disease' : category === 'Crops' ? 'crop' : 'care tip'
+  const isTips = category === 'Care Tips'
+  const noun = isDisease ? 'disease' : isCrops ? 'crop' : 'care tip'
+  const filteredDiseases = diseases.filter((d) => Number(d.crop_id) === Number(form.crop_id))
 
   return <>
     <h1>Knowledge Base</h1>
@@ -106,53 +158,93 @@ export default function AdminKnowledgeBasePage() {
           ? <div className="loading-state"><LoaderCircle size={16} className="spin" /> Loading…</div>
           : entries.length === 0
             ? <div className="empty-state">No {noun} entries yet. Use “Add {noun}” to create one.</div>
-            : entries.map((entry) => <button
-                key={entry.id}
-                type="button"
-                className={`kb-row${form.id === entry.id ? ' active' : ''}`}
-                onClick={() => edit(entry)}
-              >
-                <strong>{entry.title}</strong>
-                <span className="crop-cell">{entry.crop || '—'}</span>
-                <span className={`status-pill ${entry.published ? 'on' : 'off'}`}>{entry.published ? 'Active' : 'Off'}</span>
-              </button>)}
+            : entries.map((entry) => {
+                const id = entryId(entry)
+                const title = isTips ? `[${entry.tip_type}] ${entry.content_en.slice(0, 48)}` : entry.name_en
+                const sub = isCrops ? entry.name_bn : (entry.crop_name_en || '—')
+                const active = isTips ? true : Boolean(entry.is_active)
+                return <button
+                  key={`${category}-${id}`}
+                  type="button"
+                  className={`kb-row${form.id === id ? ' active' : ''}`}
+                  onClick={() => edit(entry)}
+                >
+                  <strong>{title}</strong>
+                  <span className="crop-cell">{sub}</span>
+                  <span className={`status-pill ${active ? 'on' : 'off'}`}>{active ? 'Active' : 'Off'}</span>
+                </button>
+              })}
       </section>
 
       <aside className="kb-form">
         <h2>{form.id ? 'Edit' : 'Add'} {noun}</h2>
         <form onSubmit={submit}>
-          <label className="field">
+          {!isCrops && <label className="field">
             <span>Crop</span>
-            <select className="select" value={form.crop} onChange={(event) => setForm({ ...form, crop: event.target.value })}>
-              {crops.map((name) => <option key={name} value={name}>{name}</option>)}
+            <select className="select" value={form.crop_id} onChange={(event) => setForm({ ...form, crop_id: Number(event.target.value), disease_id: '' })}>
+              {crops.map((c) => <option key={c.crop_id} value={c.crop_id}>{c.name_en}</option>)}
             </select>
-          </label>
-
-          <label className="field">
-            <span>{isDisease ? 'Name (English)' : 'Title'}</span>
-            <input className="input" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder={isDisease ? 'Rice Blast' : 'Entry title'} required />
-          </label>
-
-          {isDisease && <label className="field">
-            <span>Name (Bangla)</span>
-            <input className="input" value={form.name_bn} onChange={(event) => setForm({ ...form, name_bn: event.target.value })} placeholder="বাংলা নাম" />
           </label>}
 
-          <label className="field">
-            <span>{isDisease ? 'Symptoms (English)' : 'Description'}</span>
-            <textarea className="textarea" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder={isDisease ? 'Spindle-shaped spots with grey centres…' : 'Short description'} />
-          </label>
+          {isTips && <>
+            <label className="field">
+              <span>Disease (leave blank for general crop tip)</span>
+              <select className="select" value={form.disease_id} onChange={(event) => setForm({ ...form, disease_id: event.target.value })}>
+                <option value="">General crop tip</option>
+                {filteredDiseases.map((d) => <option key={d.disease_id} value={d.disease_id}>{d.name_en}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span>Tip type</span>
+              <select className="select" value={form.tip_type} onChange={(event) => setForm({ ...form, tip_type: event.target.value })}>
+                {TIP_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span>Content (English)</span>
+              <textarea className="textarea" value={form.content_en} onChange={(event) => setForm({ ...form, content_en: event.target.value })} required />
+            </label>
+            <label className="field">
+              <span>Content (Bangla)</span>
+              <textarea className="textarea" value={form.content_bn} onChange={(event) => setForm({ ...form, content_bn: event.target.value })} required />
+            </label>
+          </>}
 
-          <label className="switch">
-            <input type="checkbox" checked={form.published} onChange={(event) => setForm({ ...form, published: event.target.checked })} />
+          {!isTips && <>
+            <label className="field">
+              <span>Name (English)</span>
+              <input className="input" value={form.name_en} onChange={(event) => setForm({ ...form, name_en: event.target.value })} required />
+            </label>
+            <label className="field">
+              <span>Name (Bangla)</span>
+              <input className="input" value={form.name_bn} onChange={(event) => setForm({ ...form, name_bn: event.target.value })} required />
+            </label>
+          </>}
+
+          {isDisease && <>
+            <label className="field">
+              <span>Symptoms (English)</span>
+              <textarea className="textarea" value={form.symptoms_en} onChange={(event) => setForm({ ...form, symptoms_en: event.target.value })} />
+            </label>
+            <label className="field">
+              <span>Symptoms (Bangla)</span>
+              <textarea className="textarea" value={form.symptoms_bn} onChange={(event) => setForm({ ...form, symptoms_bn: event.target.value })} />
+            </label>
+          </>}
+
+          {!isTips && <label className="switch">
+            <input type="checkbox" checked={form.is_active} onChange={(event) => setForm({ ...form, is_active: event.target.checked })} />
             <span className="switch-track" />
-            {form.published ? 'Active' : 'Off'}
-          </label>
+            {form.is_active ? 'Active' : 'Off'}
+          </label>}
 
           <div className="kb-form-actions">
             <button className="btn btn-primary" type="submit" disabled={saving}>
               {saving ? <LoaderCircle size={14} className="spin" /> : 'Save'}
             </button>
+            {form.id && <button className="btn btn-danger" type="button" onClick={removeEntry} disabled={saving}>
+              <Trash2 size={14} /> Delete
+            </button>}
             <button className="btn btn-outline" type="button" onClick={addNew} disabled={saving}>Cancel</button>
           </div>
         </form>

@@ -17,7 +17,6 @@ export default function AdminUsersPage() {
         if (!active) return
         setUsers(data.users)
         setLoading(false)
-        if (data.missingTables) setError('The profiles table is missing. Run database/schema.sql first.')
       })
       .catch((loadError) => {
         if (!active) return
@@ -30,16 +29,16 @@ export default function AdminUsersPage() {
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
     if (!needle) return users
-    return users.filter((user) => `${user.full_name ?? ''} ${user.email ?? ''}`.toLowerCase().includes(needle))
+    return users.filter((user) => `${user.name ?? ''} ${user.email ?? ''}`.toLowerCase().includes(needle))
   }, [users, query])
 
   async function toggle(user) {
-    const next = !(user.active ?? true)
-    setBusyId(user.id)
+    const next = !user.is_active
+    setBusyId(user.user_id)
     setError('')
     try {
-      await setUserActive(user.id, next)
-      setUsers((current) => current.map((entry) => (entry.id === user.id ? { ...entry, active: next } : entry)))
+      await setUserActive(user.user_id, next)
+      setUsers((current) => current.map((entry) => (entry.user_id === user.user_id ? { ...entry, is_active: next } : entry)))
     } catch (toggleError) {
       setError(toggleError.message || 'Could not update this account.')
     } finally {
@@ -72,9 +71,9 @@ export default function AdminUsersPage() {
               </thead>
               <tbody>
                 {filtered.map((user) => {
-                  const active = user.active ?? true
-                  return <tr key={user.id}>
-                    <td><strong>{user.full_name || '—'}</strong></td>
+                  const active = Boolean(user.is_active)
+                  return <tr key={user.user_id}>
+                    <td><strong>{user.name || '—'}</strong></td>
                     <td>{user.email || '—'}</td>
                     <td><span className="role-badge">{user.role === 'admin' ? 'Admin' : 'User'}</span></td>
                     <td><span className={`status-pill ${active ? 'active' : 'off'}`}>{active ? 'Active' : 'Deactivated'}</span></td>
@@ -85,9 +84,9 @@ export default function AdminUsersPage() {
                             className={`btn btn-sm ${active ? 'btn-danger' : 'btn-outline'}`}
                             type="button"
                             onClick={() => toggle(user)}
-                            disabled={busyId === user.id}
+                            disabled={busyId === user.user_id}
                           >
-                            {busyId === user.id ? <LoaderCircle size={13} className="spin" /> : active ? 'Deactivate' : 'Activate'}
+                            {busyId === user.user_id ? <LoaderCircle size={13} className="spin" /> : active ? 'Deactivate' : 'Activate'}
                           </button>}
                     </td>
                   </tr>
@@ -98,7 +97,6 @@ export default function AdminUsersPage() {
           </div>}
     </section>
 
-    <p className="hint" style={{ marginTop: 12 }}>Member accounts are read only from Supabase. Joined dates are not shown here in version 1.</p>
-    {users.length > 0 && <p className="hint">Latest account: {formatDate(users[0].created_at)}</p>}
+    {users.length > 0 && <p className="hint" style={{ marginTop: 12 }}>Latest account: {formatDate(users[0].created_at)}</p>}
   </>
 }

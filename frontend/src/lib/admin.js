@@ -1,117 +1,99 @@
-import { supabase, isMissingTableError } from './supabase.js'
-
-function startOfWeek(offsetWeeks = 0) {
-  const date = new Date()
-  date.setHours(0, 0, 0, 0)
-  const day = (date.getDay() + 6) % 7
-  date.setDate(date.getDate() - day - offsetWeeks * 7)
-  return date
-}
-
-function weekBuckets(diagnoses) {
-  const buckets = []
-  for (let index = 7; index >= 0; index -= 1) {
-    const start = startOfWeek(index)
-    const end = new Date(start)
-    end.setDate(end.getDate() + 7)
-    buckets.push({
-      label: `W${8 - index}`,
-      count: diagnoses.filter((item) => {
-        const created = new Date(item.created_at)
-        return created >= start && created < end
-      }).length,
-    })
-  }
-  return buckets
-}
-
-function cropCounts(diagnoses) {
-  const counts = new Map()
-  for (const item of diagnoses) {
-    const crop = item.crop || 'Unknown'
-    counts.set(crop, (counts.get(crop) ?? 0) + 1)
-  }
-  const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
-  const max = rows[0]?.[1] ?? 1
-  return rows.map(([crop, count]) => ({ crop, count, percent: Math.round((count / max) * 100) }))
-}
+import { apiRequest } from './api.js'
 
 export async function fetchAdminOverview() {
-  if (!supabase) throw new Error('Supabase is not configured.')
-  const weekStart = startOfWeek(0)
-  const [usersResult, diagnosesResult, errorsResult] = await Promise.all([
-    supabase.from('profiles').select('id,email,full_name,role,active,created_at').order('created_at', { ascending: false }),
-    supabase.from('diagnoses').select('id,user_id,crop,result,confidence,created_at').order('created_at', { ascending: false }).limit(3000),
-    supabase.from('ai_errors').select('id,created_at').gte('created_at', weekStart.toISOString()),
+  const [stats, usersData] = await Promise.all([
+    apiRequest('/api/admin/stats'),
+    apiRequest('/api/admin/users?limit=100'),
   ])
 
-  const firstError = usersResult.error || diagnosesResult.error || errorsResult.error
-  if (firstError && !isMissingTableError(firstError)) throw firstError
-
-  const users = usersResult.error ? [] : (usersResult.data ?? [])
-  const diagnoses = diagnosesResult.error ? [] : (diagnosesResult.data ?? [])
-  const errors = errorsResult.error ? [] : (errorsResult.data ?? [])
-  const thisWeek = diagnoses.filter((item) => new Date(item.created_at) >= weekStart).length
-
   return {
-    users,
-    diagnoses,
+    users: usersData.users ?? [],
     counts: {
-      users: users.length,
-      diagnoses: diagnoses.length,
-      thisWeek,
-      aiErrors: errors.length,
+      users: stats.total_users ?? 0,
+      diagnoses: stats.total_diagnoses ?? 0,
+      thisWeek: stats.analyses_this_week ?? 0,
+      aiErrors: stats.ai_errors_this_week ?? 0,
     },
-    weeks: weekBuckets(diagnoses),
-    crops: cropCounts(diagnoses),
-    missingTables: Boolean(usersResult.error && isMissingTableError(usersResult.error)),
+    weeks: stats.weekly_analyses ?? [],
+    crops: stats.top_crops ?? [],
   }
 }
 
-export async function setUserActive(userId, active) {
-  if (!supabase) throw new Error('Supabase is not configured.')
-  const { error } = await supabase.from('profiles').update({ active }).eq('id', userId)
-  if (error) throw error
+export async function setUserActive(userId, isActive) {
+  const data = await apiRequest(`/api/admin/users/${encodeURIComponent(userId)}/status`, {
+    method: 'PATCH',
+    body: { is_active: Boolean(isActive) },
+  })
+  return data.user
 }
 
 export async function fetchKnowledge(category) {
-  if (!supabase) return []
-  const { data, error } = await supabase
-    .from('knowledge_base')
-    .select('*')
-    .eq('category', category)
-    .order('created_at', { ascending: false })
-  if (error) {
-    if (isMissingTableError(error)) return []
-    throw error
+  if (category === 'Crops') {
+    const data = await apiRequest('/api/admin/crops')
+    return data.crops ?? []
   }
-  return data ?? []
+  if (category === 'Diseases') {
+    const data = await apiRequest('/api/admin/diseases')
+    return data.diseases ?? []
+  }
+  const data = await apiRequest('/api/admin/care-tips')
+  return data.care_tips ?? []
 }
 
-export async function saveKnowledge(entry) {
-  if (!supabase) throw new Error('Supabase is not configured.')
-  const payload = {
-    category: entry.category,
-    crop: entry.crop || null,
-    title: entry.title,
-    name_bn: entry.name_bn || null,
-    description: entry.description || null,
-    published: Boolean(entry.published),
+export async function saveKnowledge(category, payload) {
+  if (category === 'Crops') {
+    const body = {
+      name_en: payload.name_en,
+      name_bn: payload.name_bn,
+      is_active: Boolean(payload.is_active),
+    }
+    if (payload.id) {
+      const data = await apiRequest(`/api/admin/crops/${encodeURIComponent(payload.id)}`, { method: 'PUT', body })
+      return data.crop
+    }
+    const data = await apiRequest('/api/admin/crops', { method: 'POST', body })
+    return data.crop
   }
-  if (entry.id) {
-    const { error } = await supabase.from('knowledge_base').update(payload).eq('id', entry.id)
-    if (error) throw error
-    return entry.id
+
+  if (category === 'Diseases') {
+    const body = {
+      crop_id: Number(payload.crop_id),
+      name_en: payload.name_en,
+      name_bn: payload.name_bn,
+      symptoms_en: payload.symptoms_en,
+      symptoms_bn: payload.symptoms_bn,
+      is_active: Boolean(payload.is_active),
+    }
+    if (payload.id) {
+      const data = await apiRequest(`/api/admin/diseases/${encodeURIComponent(payload.id)}`, { method: 'PUT', body })
+      return data.disease
+    }
+    const data = await apiRequest('/api/admin/diseases', { method: 'POST', body })
+    return data.disease
   }
-  const { data, error } = await supabase.from('knowledge_base').insert(payload).select('id').single()
-  if (error) throw error
-  return data.id
+
+  const body = {
+    crop_id: Number(payload.crop_id),
+    disease_id: payload.disease_id ? Number(payload.disease_id) : null,
+    tip_type: payload.tip_type,
+    content_en: payload.content_en,
+    content_bn: payload.content_bn,
+  }
+  if (payload.id) {
+    const data = await apiRequest(`/api/admin/care-tips/${encodeURIComponent(payload.id)}`, { method: 'PUT', body })
+    return data.care_tip
+  }
+  const data = await apiRequest('/api/admin/care-tips', { method: 'POST', body })
+  return data.care_tip
 }
 
-export async function deleteKnowledge(id) {
-  if (!supabase) throw new Error('Supabase is not configured.')
-  const { error } = await supabase.from('knowledge_base').delete().eq('id', id)
-  if (error) throw error
+export async function deleteKnowledge(category, id) {
+  const path = category === 'Crops'
+    ? `/api/admin/crops/${encodeURIComponent(id)}`
+    : category === 'Diseases'
+      ? `/api/admin/diseases/${encodeURIComponent(id)}`
+      : `/api/admin/care-tips/${encodeURIComponent(id)}`
+  return apiRequest(path, { method: 'DELETE' })
 }
 
 export const knowledgeCategories = ['Crops', 'Diseases', 'Care Tips']

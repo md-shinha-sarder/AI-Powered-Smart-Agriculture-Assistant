@@ -26,7 +26,10 @@ export default function ProfilePage() {
     setNotice('')
     setError('')
     try {
-      await saveProfile({ full_name: fullName.trim(), language: preferred })
+      await saveProfile({
+        name: fullName.trim(),
+        preferred_language: preferred === 'Bangla' ? 'bn' : 'en',
+      })
       setLanguage(preferred)
       setNotice('Profile saved.')
     } catch (saveError) {
@@ -61,7 +64,7 @@ export default function ProfilePage() {
         <form className="profile-form" onSubmit={submit}>
           <label className="field">
             <span>{t('fullName')}</span>
-            <input className="input" value={fullName} onChange={(event) => setFullName(event.target.value)} required />
+            <input className="input" value={fullName} onChange={(event) => setFullName(event.target.value)} minLength={2} maxLength={100} required />
           </label>
           <label className="field">
             <span>{t('email')}</span>

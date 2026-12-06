@@ -38,8 +38,8 @@ export function validateImage(image) {
 }
 
 export function aiProvider() {
-  if (process.env.OPENROUTER_API_KEY) return 'openrouter'
-  if (process.env.GEMINI_API_KEY) return 'gemini'
+  if (process.env.OPENROUTER_API_KEY?.trim()) return 'openrouter'
+  if (process.env.GEMINI_API_KEY?.trim()) return 'gemini'
   return null
 }
 

@@ -27,16 +27,14 @@ export default function ResultPage() {
     setError('')
     try {
       const stored = await addDiagnosis({
-        id: crypto.randomUUID(),
+        crop_id: lastResult.crop_id,
         crop: lastResult.crop,
+        disease_id: lastResult.disease_id ?? null,
+        is_healthy: Boolean(lastResult.is_healthy),
         result: lastResult.result,
         confidence: lastResult.confidence,
         summary: lastResult.summary,
-        see: lastResult.see,
-        actions: lastResult.actions,
-        photoName: lastResult.photoName,
         photoThumb: lastResult.photoThumb,
-        created_at: lastResult.createdAt || new Date().toISOString(),
       })
       if (stored) setSaved(true)
     } catch (saveError) {
