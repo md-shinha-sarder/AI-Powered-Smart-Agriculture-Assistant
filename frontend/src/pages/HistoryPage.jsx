@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { LoaderCircle, Trash2 } from 'lucide-react'
 import { useApp } from '../context/app-context.js'
-import { crops, formatDate } from '../lib/ai.js'
+import { formatDate } from '../lib/ai.js'
 import LeafPhoto from '../common/LeafPhoto.jsx'
 
 const PAGE_SIZE = 5
 
 export default function HistoryPage() {
-  const { authLoading, session, diagnoses, diagnosesLoading, deleteDiagnosis, t } = useApp()
+  const { authLoading, session, diagnoses, diagnosesLoading, supportedCrops, deleteDiagnosis, t } = useApp()
   const [crop, setCrop] = useState('All')
   const [sort, setSort] = useState('newest')
   const [page, setPage] = useState(1)
@@ -52,7 +52,7 @@ export default function HistoryPage() {
       <div className="filters">
         <select className="select" value={crop} onChange={(event) => { setCrop(event.target.value); setPage(1) }} aria-label={t('filterCrop')}>
           <option value="All">{t('filterCrop')}</option>
-          {crops.map((name) => <option key={name} value={name}>{name}</option>)}
+          {supportedCrops.map((item) => <option key={item.crop_id} value={item.name_en}>{item.name_en}</option>)}
         </select>
         <select className="select" value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort order">
           <option value="newest">{t('newestFirst')}</option>
