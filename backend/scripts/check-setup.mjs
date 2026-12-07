@@ -6,6 +6,7 @@ loadEnvironment()
 const REQUIRED_TABLES = ['users', 'crops', 'diseases', 'diagnoses', 'care_tips', 'analysis_logs']
 const results = []
 
+
 function record(name, ok, detail, fix = '') {
   results.push({ name, ok, detail, fix })
 }
