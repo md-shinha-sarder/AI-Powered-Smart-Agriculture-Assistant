@@ -208,15 +208,29 @@ export async function fetchCropGuidance(cropId, lang = 'en') {
   return apiRequest(`/api/crops/${encodeURIComponent(cropId)}/guidance?lang=${encodeURIComponent(lang)}`)
 }
 
+function base64ToBlob(base64Data, mimeType) {
+  const binary = atob(base64Data)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return new Blob([bytes], { type: mimeType || 'image/jpeg' })
+}
+
 export async function analyzeLeaf({ crop, cropId, image, language }) {
+  const formData = new FormData()
+  if (cropId !== undefined && cropId !== null) formData.append('crop_id', String(cropId))
+  if (crop) formData.append('crop', crop)
+  formData.append('language', language === 'Bangla' ? 'bn' : 'en')
+  if (image?.data) {
+    const mimeType = image.mimeType || 'image/jpeg'
+    const ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg'
+    formData.append('image', base64ToBlob(image.data, mimeType), `leaf.${ext}`)
+  }
+
   const data = await apiRequest('/api/diagnoses/analyze', {
     method: 'POST',
-    body: {
-      crop_id: cropId,
-      crop,
-      image,
-      language: language === 'Bangla' ? 'bn' : 'en',
-    },
+    body: formData,
   })
   if (!data?.result) throw new Error('The AI service returned no result.')
   return {

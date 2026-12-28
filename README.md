@@ -126,7 +126,7 @@ flowchart TB
         A[Admin]
     end
 
-    subgraph Frontend["Presentation Layer - React / Next.js + Tailwind CSS"]
+    subgraph Frontend["Presentation Layer - React + Vite + React Router + Custom CSS"]
         F1[Photo Upload / Camera]
         F2[Crop Selection]
         F3[Result View]
@@ -298,10 +298,11 @@ The full list is in the [SRS](documentation/CSE4104-7E-T11_SRS.pdf). Here is a s
 
 > These endpoints are the planned design and may change during development.
 >
-> **Implemented today:** `GET /api/health`, `POST /api/advice` and
-> `POST /api/analyze` (local Node server and Vercel functions). Accounts,
-> diagnoses, chat history, profiles and admin data are read and written directly
-> from the frontend to Supabase, protected by row-level security.
+> **Implemented today:** The local Node/Express server and the Vercel function
+> entry point expose the routes below, including `GET /api/health`,
+> authentication, diagnoses, crop guidance, chat, profiles, and admin APIs.
+> The frontend calls this API; the backend enforces JWT authentication and
+> role/ownership checks before accessing PostgreSQL or local SQLite.
 
 | Method | Endpoint | Description | Access |
 |---|---|---|---|
@@ -331,7 +332,7 @@ AI-Powered-Smart-Agriculture-Assistant/
 │   └── src/
 │       ├── common/          # Header, Footer, SiteLayout, AdminLayout, shared UI
 │       ├── context/         # Session, profile, diagnoses and chat state
-│       ├── lib/             # Supabase client, AI calls, translations, admin queries
+│       ├── lib/             # API client, AI helpers, translations and admin queries
 │       ├── pages/           # One file per route
 │       ├── styles/app.css   # Royal-blue design system
 │       ├── App.jsx          # Route table
@@ -340,7 +341,7 @@ AI-Powered-Smart-Agriculture-Assistant/
 │   ├── ai.js                # Gemini/OpenRouter prompts and requests
 │   ├── index.js             # Local API server; serves dist in production
 │   └── scripts/             # create-admin.mjs, check-setup.mjs
-├── api/                     # Vercel serverless functions (health, advice, analyze)
+├── api/                     # Vercel serverless API entry point
 ├── database/                # Supabase PostgreSQL schema and setup guides
 │   ├── schema.sql
 │   ├── create-admin.sql
@@ -374,6 +375,7 @@ AI-Powered-Smart-Agriculture-Assistant/
 | `/admin` | Admin dashboard (counts only) | Administrator |
 | `/admin/users` | Activate or deactivate accounts | Administrator |
 | `/admin/knowledge-base` | Crops, diseases and care tips | Administrator |
+| `/admin/settings` | Site name, tagline, theme color and maintenance setting | Administrator |
 
 Guests can use home, guidance, chat and diagnose. They start on an **empty** dashboard and nothing they do is saved to an account.
 
@@ -384,7 +386,7 @@ Guests can use home, guidance, chat and diagnose. They start on an **empty** das
 The implemented app uses its own **bcrypt + JWT authentication**, PostgreSQL/Supabase PostgreSQL (or local SQLite), and a Node API for AI calls. Supabase is optional for PostgreSQL and storage integrations; frontend login does not depend on Supabase Auth.
 
 ```bash
-npm install
+npm ci
 cp .env.example .env   # then fill in the values below
 npm run check-setup    # audits database tables, JWT, admin setup and AI key
 ```
@@ -426,6 +428,11 @@ ADMIN_PASSWORD=
 # Used by OpenRouter and Supabase redirects
 PUBLIC_APP_URL=http://localhost:5173
 PORT=3001
+
+# Optional persistent diagnosis-photo storage on Vercel
+# SUPABASE_URL=https://your-project-ref.supabase.co
+# SUPABASE_SERVICE_ROLE_KEY=
+# SUPABASE_STORAGE_BUCKET=leaf-photos
 ```
 
 ### Build and run locally
@@ -440,25 +447,47 @@ npm start        # serves dist + /api on http://localhost:3001
 
 ## Deploy to Vercel
 
-The repository is ready for Vercel: `vercel.json` sets the Vite build, the `dist` output directory and the SPA rewrite that keeps `/login`, `/dashboard`, `/history/12` and the admin routes working on refresh. The `api/` folder is deployed as Vercel Node functions.
+The repository is configured for Vercel from the **repository root**. `vercel.json`
+selects the Vite build, `dist` output, SPA route fallback, security headers and a
+60-second maximum for `api/index.js`. That API entry point forwards requests to the
+existing Express routes. Keep the Vercel project root at the repository root (not
+`frontend/`) so both the frontend and the `api/` function are included.
 
-1. Push the repository to GitHub.
-2. In Vercel, **Add New → Project → Import** the repository. Framework preset: **Vite**. Build command `npm run build`, output directory `dist` (already in `vercel.json`).
-3. Add these **Environment Variables** for Production, Preview and Development:
-   - `DATABASE_URL` — a Supabase/PostgreSQL connection string
-   - `DB_SSL=true`
-   - `JWT_SECRET` — a unique long random value
-   - `JWT_EXPIRES_IN=7d`
-   - `GEMINI_API_KEY` or `OPENROUTER_API_KEY`
-   - `GEMINI_MODEL` / `OPENROUTER_MODEL` (optional)
-   - `PUBLIC_APP_URL=https://your-project.vercel.app`
-4. Deploy, then copy the production URL.
-5. Set `PUBLIC_APP_URL` to the production URL and redeploy if it was initially unknown.
-6. Run `npm run create-admin` locally with `DATABASE_URL` pointing to the same hosted database and set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME`.
+1. Import the GitHub repository in Vercel. Use the **Vite** framework preset and
+   keep the **Root Directory** set to `.` (repository root). The checked-in
+   `vercel.json` supplies the install, build, and output settings.
+2. Attach a hosted PostgreSQL database. Set `DATABASE_URL` to its connection
+   string and `DB_SSL=true` when the provider requires TLS. SQLite is suitable for
+   local development only; Vercel's filesystem is ephemeral.
+3. Add `JWT_SECRET` as a unique, long random production secret and set
+   `JWT_EXPIRES_IN=7d`.
+4. Add **one** AI provider key (`GEMINI_API_KEY` or `OPENROUTER_API_KEY`).
+   `GEMINI_MODEL` and `OPENROUTER_MODEL` are optional overrides.
+5. Set `PUBLIC_APP_URL` to the deployed production URL. For Preview deployments,
+   leave it unset unless you need a fixed URL; the backend can use Vercel's
+   deployment URL for provider metadata.
+6. Optionally configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and
+   `SUPABASE_STORAGE_BUCKET` (`leaf-photos`) for persistent photo storage. Keep
+   the service-role key server-side only. Without remote storage, Vercel uses
+   database-backed inline image data rather than persistent local files.
+7. Create the first administrator with `npm run create-admin`, using the
+   production database URL and secure `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and
+   `ADMIN_NAME` values locally. Do not commit these values.
+8. Connect the production branch (commonly `main`) in Vercel. Git pushes to that
+   branch create production deployments; other branches and pull requests create
+   previews. Add the required environment variables separately for Preview if
+   preview deployments need database or AI access.
+9. After deployment, check `https://<deployment-domain>/api/health`, then test
+   registration, sign-in, one diagnosis, and a direct refresh on `/dashboard`,
+   `/history`, and `/admin`. Re-run deployment after changing environment values.
 
-> Do not prefix secrets with `VITE_`. Database credentials, JWT secrets, and AI keys must be server/Vercel environment variables only.
+> Never prefix database credentials, JWT secrets, AI keys, or the Supabase
+> service-role key with `VITE_`; Vite exposes `VITE_` variables to browser code.
+> Keep `VITE_API_URL` empty for the same-origin Vercel deployment.
 
-Diagnosis photos are resized in the browser before upload, so requests stay below the Vercel function body limit. AI functions are declared with a 60-second maximum duration.
+Before release, run `npm ci`, `npm run lint`, `npm test`, and `npm run build`.
+Diagnosis photos are resized in the browser before upload, and the Vercel API
+function is configured with a 60-second maximum duration.
 
 ---
 
@@ -473,6 +502,7 @@ Diagnosis photos are resized in the browser before upload, so requests stay belo
 | Week 2 | Team Information | [documentation/CSE4104-7E-T11_TeamInfo.pdf](documentation/CSE4104-7E-T11_TeamInfo.pdf) |
 | Week 3 | Software Requirements Specification (SRS) | [documentation/CSE4104-7E-T11_SRS.pdf](documentation/CSE4104-7E-T11_SRS.pdf) |
 | Week 4 | System Design Document | [documentation/CSE4104-7E-T11_SystemDesign.pdf](documentation/CSE4104-7E-T11_SystemDesign.pdf) |
+| Frontend | Frontend implementation and Vercel deployment progress | [documentation/Frontend-Setup-and-Vercel-Progress.pdf](documentation/Frontend-Setup-and-Vercel-Progress.pdf) |
 
 ### System Design Diagrams (`design/`)
 
@@ -550,7 +580,7 @@ The implemented app is a farmer-focused assistant for crop questions, irrigation
 - One AI key (`GEMINI_API_KEY` or `OPENROUTER_API_KEY`) for leaf diagnosis
 
 ```bash
-npm install
+npm ci
 cp .env.example .env
 npm run check-setup
 npm run dev      # frontend on http://localhost:5173
@@ -562,6 +592,7 @@ For production, run `npm run build` followed by `npm start` to serve `dist` and 
 ### Checks
 
 - `npm run lint` runs the project linter.
+- `npm test` runs backend and API tests.
 - `npm run build` creates the production bundle.
 - `npm run check-setup` audits database tables, JWT configuration, the AI provider and related setup.
 

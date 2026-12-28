@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { LoaderCircle, ShieldCheck } from 'lucide-react'
 import { useApp } from '../context/app-context.js'
 import { apiRequest } from '../lib/api.js'
@@ -7,10 +7,12 @@ import { apiRequest } from '../lib/api.js'
 export default function LoginPage() {
   const { session, authLoading, t, adoptSession, continueAsGuest } = useApp()
   const navigate = useNavigate()
+  const location = useLocation()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const from = '/'
+  const rawFrom = location.state?.from
+  const from = typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/'
 
   if (!authLoading && session) return <Navigate to={from} replace />
 
