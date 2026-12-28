@@ -2,17 +2,22 @@ import assert from 'node:assert/strict'
 import { existsSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { after, before, describe, it } from 'node:test'
-import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import vercelHandler, { normalizeVercelRequestUrl } from '../../api/index.js'
 import { createApp } from '../app.js'
-import { closeDb, initDb, query } from '../db/index.js'
+import { closeDb, initDb, query, resolveDatabaseUrl } from '../db/index.js'
 import { uploadsRoot } from '../services/storage-service.js'
 
 process.env.NODE_ENV = 'test'
 process.env.JWT_SECRET = 'test-jwt-secret-for-automated-suite'
 process.env.SQLITE_PATH = ':memory:'
+process.env.ADMIN_EMAIL = 'admin@smartagri.test'
+process.env.ADMIN_PASSWORD = 'AdminPass123!'
+process.env.ADMIN_NAME = 'System Admin'
 delete process.env.DATABASE_URL
+delete process.env.POSTGRES_URL
+delete process.env.POSTGRES_PRISMA_URL
+delete process.env.POSTGRES_URL_NON_POOLING
 delete process.env.GEMINI_API_KEY
 delete process.env.OPENROUTER_API_KEY
 
@@ -42,12 +47,6 @@ async function api(path, { method = 'GET', token = '', body, rawBody, headers = 
 
 before(async () => {
   await initDb({ sqlitePath: ':memory:' })
-  const adminHash = await bcrypt.hash('AdminPass123!', 10)
-  await query(
-    `INSERT INTO users (name, email, password_hash, role, preferred_language, is_active)
-     VALUES ('System Admin', 'admin@smartagri.test', $1, 'admin', 'en', true)`,
-    [adminHash],
-  )
 
   const app = createApp()
   await new Promise((resolveStart) => {
@@ -415,11 +414,36 @@ describe('Admin RBAC, Knowledge Base CRUD, and Error Handling', () => {
   })
 })
 
-describe('Vercel Serverless Entrypoint', () => {
+describe('Vercel Serverless Entrypoint & Settings', () => {
   it('normalizes rewritten Vercel paths and preserves direct /api paths', () => {
     assert.equal(normalizeVercelRequestUrl('/api/index?__path=crops/1/guidance&lang=bn'), '/api/crops/1/guidance?lang=bn')
     assert.equal(normalizeVercelRequestUrl('/api/index?__path=health'), '/api/health')
     assert.equal(normalizeVercelRequestUrl('/api/crops/1/guidance?lang=en'), '/api/crops/1/guidance?lang=en')
     assert.equal(typeof vercelHandler, 'function')
+  })
+
+  it('resolves DATABASE_URL or Vercel POSTGRES_URL env vars', () => {
+    process.env.POSTGRES_URL = 'postgres://user:pass@host:6543/postgres?sslmode=require'
+    assert.equal(resolveDatabaseUrl(), 'postgres://user:pass@host:6543/postgres?sslmode=require')
+    delete process.env.POSTGRES_URL
+  })
+
+  it('reads public settings and lets admin update site settings', async () => {
+    const pub = await api('/api/settings')
+    assert.equal(pub.status, 200)
+    assert.equal(pub.data.settings.site_name, 'Smart Agri Assistant')
+
+    const updated = await api('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      body: {
+        site_name: 'Smart Agri BD',
+        tagline: 'Crop guidance',
+        primary_color: '#1f4fd8',
+        maintenance_mode: false,
+      },
+    })
+    assert.equal(updated.status, 200)
+    assert.equal(updated.data.settings.site_name, 'Smart Agri BD')
   })
 })

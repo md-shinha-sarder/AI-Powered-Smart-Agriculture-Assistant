@@ -63,7 +63,7 @@ export function createApp() {
         ok: true,
         configured: aiConfigured(),
         provider: aiProvider() ?? 'none',
-        jwtConfigured: Boolean(process.env.JWT_SECRET?.trim()),
+        jwtConfigured: Boolean(process.env.JWT_SECRET?.trim() || process.env.SUPABASE_JWT_SECRET?.trim()),
         database: getDbInfo(),
       })
     } catch (error) {

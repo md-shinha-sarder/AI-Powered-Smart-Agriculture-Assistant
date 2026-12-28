@@ -12,13 +12,15 @@ const DIAGNOSIS_PROMPT = 'You are an agricultural image assistant. Analyze the s
 
 
 export function loadEnvironment() {
-  const envFile = resolve(projectRoot, '.env')
-  if (!existsSync(envFile)) return
-  const lines = readFileSync(envFile, 'utf8').split(/\r?\n/)
-  for (const line of lines) {
-    const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/)
-    if (!match || process.env[match[1]] !== undefined) continue
-    process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2')
+  for (const filename of ['.env', '.env.local']) {
+    const envFile = resolve(projectRoot, filename)
+    if (!existsSync(envFile)) continue
+    const lines = readFileSync(envFile, 'utf8').split(/\r?\n/)
+    for (const line of lines) {
+      const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/)
+      if (!match || process.env[match[1]] !== undefined) continue
+      process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2')
+    }
   }
 }
 

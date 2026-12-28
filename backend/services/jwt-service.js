@@ -16,7 +16,7 @@ function pruneRevokedTokens() {
 }
 
 export function getJwtSecret() {
-  const configured = process.env.JWT_SECRET?.trim()
+  const configured = process.env.JWT_SECRET?.trim() || process.env.SUPABASE_JWT_SECRET?.trim()
   if (configured) return configured
   if (process.env.NODE_ENV === 'production') {
     throw new Error('JWT_SECRET environment variable must be set in production.')

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
+import bcrypt from 'bcrypt'
 import pg from 'pg'
 import { POSTGRES_SCHEMA_SQL } from './postgres-schema.js'
 import { SEED_CARE_TIPS, SEED_CROPS, SEED_DISEASES } from './seed-data.js'
@@ -10,9 +11,51 @@ import { SQLITE_SCHEMA_SQL } from './sqlite-schema.js'
 const { Pool } = pg
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
+const PLACEHOLDER_ADMIN_PASSWORDS = new Set([
+  'change-this-to-a-strong-password',
+  'CHANGE_ME_TO_A_STRONG_PASSWORD',
+])
+
 let pgPool = null
 let sqliteDb = null
 let activeEngine = null
+
+export function resolveDatabaseUrl(explicitUrl) {
+  const candidates = [
+    explicitUrl,
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.POSTGRES_URL_NON_POOLING,
+  ]
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim()) return value.trim()
+  }
+  return ''
+}
+
+function buildPgPoolConfig(rawUrl) {
+  const useSsl = process.env.DB_SSL === 'true' || /supabase\.co|neon\.tech|railway|pooler\.|sslmode=(?:require|verify-ca|verify-full)/i.test(rawUrl)
+  let connectionString = rawUrl
+  if (useSsl) {
+    try {
+      const parsed = new URL(rawUrl)
+      // Avoid pg-connection-string sslmode=require deprecation/strict-CA error on pooled hosts
+      parsed.searchParams.delete('sslmode')
+      parsed.searchParams.delete('uselibpqcompat')
+      connectionString = parsed.toString()
+    } catch {
+      // Keep original connection string if URL parsing fails
+    }
+  }
+  return {
+    connectionString,
+    max: process.env.VERCEL ? 3 : 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
+    ssl: useSsl ? { rejectUnauthorized: false } : undefined,
+  }
+}
 
 function prepareSqliteSql(sql) {
   return sql.replace(/\$(\d+)/g, '?$1')
@@ -100,27 +143,55 @@ async function seedKnowledgeBase() {
   }
 }
 
+async function ensureBootstrapAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase()
+  const password = process.env.ADMIN_PASSWORD
+  const name = process.env.ADMIN_NAME?.trim() || 'Administrator'
+
+  if (!email || !password || PLACEHOLDER_ADMIN_PASSWORDS.has(password)) return
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return
+  if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) return
+
+  const existing = await query('SELECT user_id, role, is_active FROM users WHERE lower(email) = lower($1)', [email])
+  if (!existing.rows[0]) {
+    const passwordHash = await bcrypt.hash(password, 10)
+    await query(
+      `INSERT INTO users (name, email, password_hash, role, preferred_language, is_active)
+       VALUES ($1, $2, $3, 'admin', 'en', true)`,
+      [name.slice(0, 100), email.slice(0, 150), passwordHash],
+    )
+    return
+  }
+
+  const row = existing.rows[0]
+  if (row.role !== 'admin' || !row.is_active) {
+    await query(
+      `UPDATE users SET role = 'admin', is_active = true WHERE user_id = $1`,
+      [row.user_id],
+    )
+  }
+}
+
 export async function initDb(options = {}) {
-  const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL
-  if (databaseUrl && databaseUrl.trim()) {
+  const databaseUrl = resolveDatabaseUrl(options.databaseUrl)
+  if (databaseUrl) {
     if (pgPool && activeEngine === 'postgres') return getDbInfo()
-    const useSsl = process.env.DB_SSL === 'true' || /supabase\.co|neon\.tech|railway|sslmode=require/i.test(databaseUrl)
-    pgPool = new Pool({
-      connectionString: databaseUrl,
-      max: process.env.VERCEL ? 3 : 10,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 10000,
-      ssl: useSsl ? { rejectUnauthorized: false } : undefined,
-    })
+    pgPool = new Pool(buildPgPoolConfig(databaseUrl))
     activeEngine = 'postgres'
     const client = await pgPool.connect()
     try {
       await client.query('SELECT 1')
-      await client.query(POSTGRES_SCHEMA_SQL)
+      const schemaCheck = await client.query(
+        "SELECT to_regclass('public.users') AS users_tbl, to_regclass('public.site_settings') AS settings_tbl",
+      )
+      if (!schemaCheck.rows[0]?.users_tbl || !schemaCheck.rows[0]?.settings_tbl) {
+        await client.query(POSTGRES_SCHEMA_SQL)
+      }
     } finally {
       client.release()
     }
     await seedKnowledgeBase()
+    await ensureBootstrapAdmin()
     return getDbInfo()
   }
 
@@ -138,6 +209,7 @@ export async function initDb(options = {}) {
   sqliteDb.exec(SQLITE_SCHEMA_SQL)
   activeEngine = 'sqlite'
   await seedKnowledgeBase()
+  await ensureBootstrapAdmin()
   return getDbInfo()
 }
 

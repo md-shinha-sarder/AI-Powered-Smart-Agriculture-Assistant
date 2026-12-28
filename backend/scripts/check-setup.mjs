@@ -3,7 +3,7 @@ import { closeDb, initDb, query } from '../db/index.js'
 
 loadEnvironment()
 
-const REQUIRED_TABLES = ['users', 'crops', 'diseases', 'diagnoses', 'care_tips', 'analysis_logs']
+const REQUIRED_TABLES = ['users', 'crops', 'diseases', 'diagnoses', 'care_tips', 'analysis_logs', 'site_settings']
 const results = []
 
 
@@ -24,7 +24,7 @@ try {
     }
   }
 
-  const jwtConfigured = Boolean(process.env.JWT_SECRET?.trim())
+  const jwtConfigured = Boolean(process.env.JWT_SECRET?.trim() || process.env.SUPABASE_JWT_SECRET?.trim())
   record(
     'JWT_SECRET',
     jwtConfigured,
