@@ -32,6 +32,17 @@ lerna-debug.log*
 # local env files
 .env*.local
 .env
+.env.*
+!.env.example
+
+# local credentials and secret exports
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.*
+.secrets/
+service-account*.json
 
 # local database and uploaded photos
 /data/

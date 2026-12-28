@@ -7,6 +7,8 @@ import {
   adminDeleteCrop,
   adminDeleteDisease,
   adminGetStats,
+  adminGetSettings,
+  adminUpdateSettings,
   adminListCareTips,
   adminListCrops,
   adminListDiseases,
@@ -45,5 +47,7 @@ router.get('/users', adminListUsers)
 router.patch('/users/:id/status', adminUpdateUserStatus)
 
 router.get('/stats', adminGetStats)
+router.get('/settings', adminGetSettings)
+router.put('/settings', adminUpdateSettings)
 
 export default router

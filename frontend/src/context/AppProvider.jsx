@@ -74,6 +74,21 @@ export default function AppProvider({ children }) {
 
   useEffect(() => {
     let active = true
+    apiRequest('/api/settings')
+      .then((data) => {
+        if (!active) return
+        const settings = data.settings || {}
+        if (settings.site_name) document.title = settings.site_name
+        if (/^#[0-9a-f]{6}$/i.test(settings.primary_color || '')) {
+          document.documentElement.style.setProperty('--blue', settings.primary_color)
+        }
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    let active = true
     async function loadDiagnoses() {
       if (!user) return
       setDiagnosesLoading(true)

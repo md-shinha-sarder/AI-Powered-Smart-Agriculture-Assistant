@@ -7,6 +7,7 @@ import { login, logout, register } from './controllers/auth-controller.js'
 import { handleChat } from './controllers/chat-controller.js'
 import { analyzeDiagnosis } from './controllers/diagnoses-controller.js'
 import { getProfile, updateProfile } from './controllers/users-controller.js'
+import { getPublicSettings } from './controllers/admin-controller.js'
 import { getDbInfo, query } from './db/index.js'
 import { optionalAuth, requireAuth } from './middleware/auth.js'
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js'
@@ -52,6 +53,8 @@ export function createApp() {
       health: '/api/health',
     })
   })
+
+  app.get('/api/settings', getPublicSettings)
 
   app.get('/api/health', async (_req, res, next) => {
     try {

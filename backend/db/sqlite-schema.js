@@ -78,4 +78,15 @@ CREATE TABLE IF NOT EXISTS analysis_logs (
 CREATE INDEX IF NOT EXISTS analysis_logs_user_id_idx ON analysis_logs (user_id);
 CREATE INDEX IF NOT EXISTS analysis_logs_crop_id_idx ON analysis_logs (crop_id);
 CREATE INDEX IF NOT EXISTS analysis_logs_created_at_idx ON analysis_logs (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS site_settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+INSERT OR IGNORE INTO site_settings (key, value) VALUES
+  ('site_name', 'Smart Agri Assistant'),
+  ('tagline', 'AI-powered crop care guidance'),
+  ('primary_color', '#2447e5'),
+  ('maintenance_mode', 'false');
 `

@@ -49,7 +49,7 @@ A web application that helps farmers identify possible plant-leaf diseases from 
 | **University** | Northern University of Business and Technology Khulna (NUBT) |
 | **Section** | 7E |
 | **Submitted To** | Md. Riaz Mahmud, Assistant Professor, Dept. of CSE |
-| **Status** | Implemented: Supabase auth (Google, email/password and guest), AI diagnosis, chat, history, profile and admin panel. Ready for Vercel deployment. |
+| **Status** | Implemented: bcrypt/JWT email/password authentication and guest mode, AI diagnosis, chat, history, profile and admin panel. Ready for Vercel deployment with hosted PostgreSQL configuration. |
 
 ---
 
@@ -103,7 +103,7 @@ The app also offers fertilizer, watering and cultivation guidance, a farming cha
 |---|---|
 | Frontend | React 19, Vite, React Router, Lucide Icons, Custom CSS (`frontend/src/styles/app.css`) |
 | Backend | Node.js HTTP server (`backend/index.js`) & Vercel Serverless Functions (`api/`) |
-| Authentication | Supabase Auth (Google OAuth, Email/Password, Guest mode) |
+| Authentication | bcrypt password hashing + JWT (email/password, guest mode) |
 | API | REST APIs (JSON over HTTPS) |
 | Database | Supabase PostgreSQL with Row-Level Security (`database/schema.sql`) |
 | Image Processing | Client-side resize & thumbnail generation via HTML5 Canvas |
@@ -360,7 +360,7 @@ AI-Powered-Smart-Agriculture-Assistant/
 | Route | Page | Who can open it |
 | --- | --- | --- |
 | `/` | Landing / home | Everyone |
-| `/login` | Farmer login (Google, email, guest) | Everyone |
+| `/login` | Farmer login (email/password and guest) | Everyone |
 | `/register` | Create an account | Everyone |
 | `/dashboard` | Farmer dashboard and recent diagnoses | Signed-in farmer or guest |
 | `/diagnose` | Choose a crop and add a leaf photo | Signed-in farmer or guest |
@@ -381,17 +381,17 @@ Guests can use home, guidance, chat and diagnose. They start on an **empty** das
 
 ## Getting Started
 
-The implemented app uses **Supabase** for authentication and data storage, and a small Node API for AI calls.
+The implemented app uses its own **bcrypt + JWT authentication**, PostgreSQL/Supabase PostgreSQL (or local SQLite), and a Node API for AI calls. Supabase is optional for PostgreSQL and storage integrations; frontend login does not depend on Supabase Auth.
 
 ```bash
 npm install
 cp .env.example .env   # then fill in the values below
-npm run check-setup    # audits Supabase tables, Google, admin and AI key
+npm run check-setup    # audits database tables, JWT, admin setup and AI key
 ```
 
-1. Run `database/schema.sql` in **Supabase Dashboard → SQL Editor**. It creates `profiles`, `conversations`, `messages`, `diagnoses`, `knowledge_base` and `ai_errors`, with row-level security.
-2. Enable **Authentication → Providers → Google**, then add your site URLs under **Authentication → URL Configuration**.
-3. Create the administrator with `npm run create-admin` (needs `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`), or use `database/create-admin.sql`.
+1. For hosted PostgreSQL, set `DATABASE_URL` to the Supabase/PostgreSQL connection string. The backend creates the application schema automatically when the `users` table is absent.
+2. Set a long random `JWT_SECRET`.
+3. Create the administrator with `npm run create-admin` (needs `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME`).
 4. Add `GEMINI_API_KEY` **or** `OPENROUTER_API_KEY` for leaf diagnosis. Without a key, Diagnose shows the honest "We could not reach the AI service" state and Chat uses local guidance.
 
 ```bash
@@ -404,9 +404,14 @@ See [database/SUPABASE_SETUP.md](database/SUPABASE_SETUP.md) for the full checkl
 ### Environment variables
 
 ```env
-# Frontend (safe to expose)
-VITE_SUPABASE_URL=https://your-project-ref.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+# Database and authentication
+DATABASE_URL=postgresql://...
+DB_SSL=true
+JWT_SECRET=use-a-long-random-production-secret
+JWT_EXPIRES_IN=7d
+
+# Optional frontend API override (normally leave empty for same-origin Vercel)
+VITE_API_URL=
 
 # AI provider — use one
 GEMINI_API_KEY=
@@ -415,7 +420,6 @@ OPENROUTER_API_KEY=
 OPENROUTER_MODEL=google/gemini-2.0-flash-001
 
 # Admin script only (never commit; never prefix with VITE_)
-SUPABASE_SERVICE_ROLE_KEY=
 ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=
 
@@ -441,19 +445,18 @@ The repository is ready for Vercel: `vercel.json` sets the Vite build, the `dist
 1. Push the repository to GitHub.
 2. In Vercel, **Add New → Project → Import** the repository. Framework preset: **Vite**. Build command `npm run build`, output directory `dist` (already in `vercel.json`).
 3. Add these **Environment Variables** for Production, Preview and Development:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_PUBLISHABLE_KEY`
+   - `DATABASE_URL` — a Supabase/PostgreSQL connection string
+   - `DB_SSL=true`
+   - `JWT_SECRET` — a unique long random value
+   - `JWT_EXPIRES_IN=7d`
    - `GEMINI_API_KEY` or `OPENROUTER_API_KEY`
    - `GEMINI_MODEL` / `OPENROUTER_MODEL` (optional)
    - `PUBLIC_APP_URL=https://your-project.vercel.app`
 4. Deploy, then copy the production URL.
-5. In **Supabase → Authentication → URL Configuration**:
-   - **Site URL:** `https://your-project.vercel.app`
-   - **Redirect URLs:** add `https://your-project.vercel.app/dashboard` and keep `http://localhost:5173/dashboard` for local work.
-6. In **Google Cloud Console → Credentials → OAuth client**, add the Supabase callback URL shown in the Supabase Google provider panel as an authorised redirect URI.
-7. Redeploy after changing environment variables.
+5. Set `PUBLIC_APP_URL` to the production URL and redeploy if it was initially unknown.
+6. Run `npm run create-admin` locally with `DATABASE_URL` pointing to the same hosted database and set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME`.
 
-> Never put `SUPABASE_SERVICE_ROLE_KEY` in a `VITE_*` variable. The frontend only needs the publishable key. The service-role key is only for `npm run create-admin` on your machine.
+> Do not prefix secrets with `VITE_`. Database credentials, JWT secrets, and AI keys must be server/Vercel environment variables only.
 
 Diagnosis photos are resized in the browser before upload, so requests stay below the Vercel function body limit. AI functions are declared with a 60-second maximum duration.
 
@@ -538,12 +541,12 @@ The project runs for 14 weeks.
 
 ## Current Web Application
 
-The implemented app is a farmer-focused assistant for crop questions, irrigation planning, soil health and possible leaf-disease identification. It follows the CSE4104-7E-T11 UI design, runs in English and Bangla, and uses Supabase Auth plus Supabase tables for accounts, diagnoses and chat history.
+The implemented app is a farmer-focused assistant for crop questions, irrigation planning, soil health and possible leaf-disease identification. It follows the CSE4104-7E-T11 UI design, runs in English and Bangla, and uses bcrypt/JWT authentication plus PostgreSQL/SQLite storage for accounts, diagnoses and chat history.
 
 ### Requirements and setup
 
 - Node.js 20.19+ or 22.12+
-- A Supabase project (already wired in `.env`)
+- PostgreSQL/Supabase PostgreSQL for hosted data (SQLite is used locally when `DATABASE_URL` is empty)
 - One AI key (`GEMINI_API_KEY` or `OPENROUTER_API_KEY`) for leaf diagnosis
 
 ```bash
@@ -560,6 +563,6 @@ For production, run `npm run build` followed by `npm start` to serve `dist` and 
 
 - `npm run lint` runs the project linter.
 - `npm run build` creates the production bundle.
-- `npm run check-setup` audits Supabase tables, auth providers, the admin account and the AI key.
+- `npm run check-setup` audits database tables, JWT configuration, the AI provider and related setup.
 
 Advice is educational, not a confirmed diagnosis; consult local agricultural experts for high-risk decisions and follow product labels.

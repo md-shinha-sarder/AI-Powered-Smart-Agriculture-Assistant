@@ -116,10 +116,7 @@ export async function initDb(options = {}) {
     const client = await pgPool.connect()
     try {
       await client.query('SELECT 1')
-      const tableCheck = await client.query("SELECT to_regclass('public.users') AS tbl")
-      if (!tableCheck.rows[0]?.tbl) {
-        await client.query(POSTGRES_SCHEMA_SQL)
-      }
+      await client.query(POSTGRES_SCHEMA_SQL)
     } finally {
       client.release()
     }

@@ -125,6 +125,18 @@ create index if not exists analysis_logs_crop_id_idx
 create index if not exists analysis_logs_created_at_idx
   on public.analysis_logs (created_at desc);
 
+create table if not exists public.site_settings (
+  key varchar(50) primary key,
+  value text not null
+);
+
+insert into public.site_settings (key, value) values
+  ('site_name', 'Smart Agri Assistant'),
+  ('tagline', 'AI-powered crop care guidance'),
+  ('primary_color', '#2447e5'),
+  ('maintenance_mode', 'false')
+on conflict (key) do nothing;
+
 -- ---------------------------------------------------------------------------
 -- Security: Enable Row Level Security when hosted on Supabase
 -- Backend Express server connects using privileged DATABASE_URL (never client-side).
@@ -135,7 +147,9 @@ alter table public.diseases enable row level security;
 alter table public.diagnoses enable row level security;
 alter table public.care_tips enable row level security;
 alter table public.analysis_logs enable row level security;
+alter table public.site_settings enable row level security;
 
 revoke all on public.users from anon, authenticated;
 revoke all on public.diagnoses from anon, authenticated;
 revoke all on public.analysis_logs from anon, authenticated;
+revoke all on public.site_settings from anon, authenticated;

@@ -1,5 +1,5 @@
 import { NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom'
-import { BarChart3, BookOpen, Feather, LoaderCircle, LogOut, Users } from 'lucide-react'
+import { BarChart3, BookOpen, Feather, LoaderCircle, LogOut, Settings, Users } from 'lucide-react'
 import { useApp } from '../context/app-context.js'
 import { initials } from '../lib/ai.js'
 
@@ -7,6 +7,7 @@ const links = [
   { to: '/admin', label: 'Dashboard', icon: BarChart3, end: true },
   { to: '/admin/knowledge-base', label: 'Knowledge Base', icon: BookOpen },
   { to: '/admin/users', label: 'Users', icon: Users },
+  { to: '/admin/settings', label: 'Site Settings', icon: Settings },
 ]
 
 export default function AdminLayout() {

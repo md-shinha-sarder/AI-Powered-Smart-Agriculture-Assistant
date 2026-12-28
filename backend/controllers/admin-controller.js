@@ -3,6 +3,67 @@ import { containsDosageInstruction } from '../services/safety-filter.js'
 import { formatUser, HttpError, parsePositiveInt, validateBoolean } from '../utils/http-error.js'
 
 const VALID_TIP_TYPES = new Set(['fertilizer', 'watering', 'cultivation', 'prevention', 'care'])
+const PUBLIC_SETTING_KEYS = ['site_name', 'tagline', 'primary_color', 'maintenance_mode']
+
+export async function getPublicSettings(_req, res, next) {
+  try {
+    const { rows } = await query(
+      'SELECT key, value FROM site_settings WHERE key IN ($1, $2, $3, $4)',
+      PUBLIC_SETTING_KEYS,
+    )
+    const settings = Object.fromEntries(PUBLIC_SETTING_KEYS.map((key) => [key, '']))
+    for (const row of rows) settings[row.key] = row.value
+    settings.maintenance_mode = settings.maintenance_mode === 'true'
+    res.status(200).json({ settings })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function adminGetSettings(_req, res, next) {
+  try {
+    const { rows } = await query(
+      'SELECT key, value FROM site_settings WHERE key IN ($1, $2, $3, $4)',
+      PUBLIC_SETTING_KEYS,
+    )
+    const settings = Object.fromEntries(PUBLIC_SETTING_KEYS.map((key) => [key, '']))
+    for (const row of rows) settings[row.key] = row.value
+    res.status(200).json({ settings })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function adminUpdateSettings(req, res, next) {
+  try {
+    const body = req.body || {}
+    const siteName = validateShortText(body.site_name, 'Site name', 80)
+    const tagline = validateShortText(body.tagline, 'Tagline', 160)
+    if (!/^#[0-9a-f]{6}$/i.test(String(body.primary_color || ''))) {
+      throw new HttpError(400, 'Primary color must be a 6-digit hex color.')
+    }
+    if (typeof body.maintenance_mode !== 'boolean') {
+      throw new HttpError(400, 'Maintenance mode must be true or false.')
+    }
+
+    const values = {
+      site_name: siteName,
+      tagline,
+      primary_color: String(body.primary_color).toLowerCase(),
+      maintenance_mode: String(body.maintenance_mode),
+    }
+    for (const [key, value] of Object.entries(values)) {
+      await query(
+        `INSERT INTO site_settings (key, value) VALUES ($1, $2)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [key, value],
+      )
+    }
+    res.status(200).json({ settings: values })
+  } catch (error) {
+    next(error)
+  }
+}
 
 function validateShortText(value, label, maxLength) {
   if (typeof value !== 'string' || !value.trim()) {

@@ -18,6 +18,7 @@ import AdminLoginPage from './pages/AdminLoginPage.jsx'
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx'
 import AdminUsersPage from './pages/AdminUsersPage.jsx'
 import AdminKnowledgeBasePage from './pages/AdminKnowledgeBasePage.jsx'
+import AdminSettingsPage from './pages/AdminSettingsPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 
 export default function App() {
@@ -45,6 +46,7 @@ export default function App() {
           <Route index element={<AdminDashboardPage />} />
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="knowledge-base" element={<AdminKnowledgeBasePage />} />
+          <Route path="settings" element={<AdminSettingsPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
